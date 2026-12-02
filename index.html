@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#121212">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Barcollo — Bar VVF Turno B</title>
+<style>
+:root{--bg:#121212;--card:#1e1e1e;--card2:#2a2a2a;--red:#d32f2f;--red2:#b71c1c;--amb:#ffb300;--ok:#43a047;--tx:#eee;--mut:#999;--r:14px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+body{padding-bottom:calc(70px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;z-index:5;background:linear-gradient(180deg,#1a1a1a,#121212);padding:calc(10px + env(safe-area-inset-top)) 14px 10px;display:flex;align-items:center;gap:10px;border-bottom:2px solid var(--red)}
+header h1{margin:0;font-size:20px;letter-spacing:2px;font-weight:900}
+header h1 span{color:var(--red)}
+.badge{background:var(--red2);padding:4px 10px;border-radius:20px;font-size:13px;font-weight:700;cursor:pointer}
+.dot{width:12px;height:12px;border-radius:50%;background:var(--mut);margin-left:auto;flex:none}
+.dot.ok{background:var(--ok)}.dot.wait{background:var(--amb)}.dot.err{background:var(--red)}
+#qn{font-size:11px;color:var(--amb)}
+main{padding:12px}
+.view{display:none}.view.on{display:block}
+input,select,button{font:inherit;color:inherit}
+input,select{background:var(--card2);border:1px solid #333;border-radius:10px;padding:12px;width:100%}
+button{border:0;border-radius:10px;padding:12px 14px;background:var(--card2);cursor:pointer;font-weight:600}
+button.p{background:var(--red)}button.g{background:var(--ok)}
+.row{display:flex;gap:8px;align-items:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:10px}
+.pc{background:var(--card);border-radius:var(--r);padding:12px;min-height:84px;border:1px solid #2c2c2c;cursor:pointer;user-select:none;position:relative}
+.pc:active{transform:scale(.97)}
+.pc .n{font-weight:700;font-size:15px;line-height:1.2}
+.pc .c{font-size:13px;color:#ccc;margin-top:6px;line-height:1.5}
+.pc .t{position:absolute;top:10px;right:10px;font-size:12px;color:var(--amb);font-weight:700}
+.pc.has{border-color:var(--red2)}
+.pc.add{display:flex;align-items:center;justify-content:center;color:var(--mut);border-style:dashed;font-size:15px}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#181818;border-top:1px solid #2c2c2c;padding-bottom:env(safe-area-inset-bottom);z-index:6}
+nav button{flex:1;background:none;border-radius:0;padding:10px 0 12px;font-size:12px;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:2px}
+nav button b{font-size:21px}
+nav button.on{color:var(--tx);box-shadow:inset 0 3px 0 var(--red)}
+.ov{position:fixed;inset:0;background:#000a;z-index:10;display:none;align-items:flex-end}
+.ov.on{display:flex}
+.sheet{background:#1b1b1b;width:100%;max-height:88vh;overflow:auto;border-radius:20px 20px 0 0;padding:16px 14px calc(20px + env(safe-area-inset-bottom))}
+.sheet h2{margin:0 0 4px;font-size:20px}
+.sub{color:var(--mut);font-size:13px;margin-bottom:12px}
+.vr{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:12px;padding:8px 10px;margin-bottom:8px}
+.vr .e{font-size:30px;width:40px;text-align:center}
+.vr .l{flex:1}.vr .l small{color:var(--mut);display:block}
+.vr .q{min-width:34px;text-align:center;font-size:22px;font-weight:800}
+.vr button{width:54px;height:54px;font-size:26px;padding:0}
+.vr button.plus{background:var(--red)}
+.tot{display:flex;justify-content:space-between;font-size:18px;font-weight:800;padding:12px 4px;border-top:1px solid #333;margin-top:6px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:9px 6px;border-bottom:1px solid #2a2a2a;text-align:left}
+th{color:var(--mut);font-weight:600;font-size:12px;text-transform:uppercase}
+td.n,th.n{text-align:right}
+.neg{color:#ff5252;font-weight:700}.pos{color:var(--ok);font-weight:700}.zero{color:var(--mut)}
+.pc .s{font-size:13px;margin-top:4px}
+.vr .d{font-size:12px;color:var(--amb);font-weight:800;display:block;text-align:center;min-height:14px}
+.vr.mod{outline:2px solid var(--amb)}
+.ins{width:100%;margin-top:12px;padding:16px;font-size:18px;background:var(--ok)}
+.ins:disabled{background:#333;color:#777}
+.ask{display:none;background:#3a2a00;border:1px solid var(--amb);border-radius:12px;padding:12px;margin-top:10px}
+.ask.on{display:block}.ask b{display:block;margin-bottom:8px;color:#ffe082}
+.pc.alert{border:2px solid #ff5252;background:#2a1515;animation:pulse 1.6s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 4px #ff525233}}
+.warn{background:#4a1010;border:1px solid #ff5252;color:#ffcdd2;border-radius:10px;padding:10px 12px;margin-bottom:10px;font-weight:700;font-size:14px}
+tr.alert td{background:#2a1515}
+.card{background:var(--card);border-radius:var(--r);padding:14px;margin-bottom:12px}
+.card h3{margin:0 0 10px;font-size:15px;color:var(--mut);text-transform:uppercase;letter-spacing:1px}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+.big{font-size:28px;font-weight:900}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#333;padding:10px 16px;border-radius:20px;font-size:14px;z-index:20;opacity:0;transition:.25s;pointer-events:none}
+.toast.on{opacity:1}
+.pod{display:flex;gap:8px;margin-bottom:6px;align-items:center}
+.pod .bar{height:10px;background:var(--red);border-radius:5px}
+.empty{color:var(--mut);text-align:center;padding:30px 10px}
+</style>
+</head>
+<body>
+<header>
+  <h1>BAR<span>COLLO</span></h1>
+  <div class="badge" id="tb" onclick="carica();toast('Aggiornato')">—</div>
+  <span id="qn"></span>
+  <div class="dot" id="dot" title="Sincronizzazione"></div>
+</header>
+
+<main>
+  <!-- BANCO -->
+  <section class="view on" id="v-banco">
+    <div class="row">
+      <input id="cerca" placeholder="🔍 Cerca nome…" oninput="renderBanco()">
+    </div>
+    <div class="grid" id="grid"></div>
+  </section>
+
+  <!-- CONTO -->
+  <section class="view" id="v-conto">
+    <div class="card">
+      <h3>Conti aperti</h3>
+      <div class="row" style="justify-content:space-between">
+        <div><div class="sub" style="margin:0">Debiti</div><div class="big" id="kDeb" style="color:#ff5252">0 €</div></div>
+        <div><div class="sub" style="margin:0">Crediti</div><div class="big" id="kCre" style="color:var(--ok)">0 €</div></div>
+        <div><div class="sub" style="margin:0">Oggi</div><div class="big" id="kOggi">0 €</div></div>
+      </div>
+    </div>
+    <div class="card" id="contoTab"></div>
+    <div class="row">
+      <button class="p" style="flex:1" onclick="condividi()">📤 Condividi lista debiti</button>
+    </div>
+  </section>
+
+  <!-- STORICO -->
+  <section class="view" id="v-storico">
+    <div class="row"><input type="month" id="mese" onchange="caricaReport()"><button onclick="caricaReport()">↻</button></div>
+    <div id="rep" style="margin-top:12px"></div>
+  </section>
+
+  <!-- IMPOSTAZIONI -->
+  <section class="view" id="v-set">
+    <div class="card">
+      <h3>Impostazioni</h3>
+      <label>URL Web App (Apps Script /exec)</label>
+      <input id="sUrl" placeholder="https://script.google.com/macros/s/…/exec">
+      <label>Nome barista (questo dispositivo)</label>
+      <input id="sBar" placeholder="Es. Pel">
+      <label>⚠️ Soglia alert debito (€) — uguale per tutti i telefoni</label>
+      <input id="sSoglia" type="number" inputmode="decimal" step="1" placeholder="20">
+      <div class="row" style="margin-top:14px">
+        <button class="p" style="flex:1" onclick="salvaSet()">Salva</button>
+        <button onclick="testConn()">Test</button>
+      </div>
+    </div>
+    <div class="card">
+      <h3>🧪 Modalità demo</h3>
+      <div class="sub">Prova l'app senza Google Sheet: i dati restano solo in questo browser, con 15 nomi di prova e qualche debito già presente.</div>
+      <div class="row">
+        <button class="p" style="flex:1" onclick="avviaDemo()">Avvia demo</button>
+        <button onclick="azzeraDemo()">Azzera demo</button>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Coda offline</h3>
+      <div id="qInfo" class="sub"></div>
+      <button onclick="flush(true)">Forza invio</button>
+    </div>
+    <div class="sub" style="text-align:center">Barcollo · bar di caserma informale · i dati stanno nel Google Sheet</div>
+  </section>
+</main>
+
+<nav>
+  <button class="on" data-v="banco" onclick="vai('banco')"><b>☕</b>Banco</button>
+  <button data-v="conto" onclick="vai('conto')"><b>💶</b>Conti</button>
+  <button data-v="storico" onclick="vai('storico')"><b>📊</b>Storico</button>
+  <button data-v="set" onclick="vai('set')"><b>⚙️</b>Impost.</button>
+</nav>
+
+<!-- Sheet persona -->
+<div class="ov" id="ovP" onclick="if(event.target===this)chiudiPersona()">
+  <div class="sheet">
+    <h2 id="pNome"></h2>
+    <div class="sub" id="pSub"></div>
+    <div id="pVoci"></div>
+    <button class="ins" id="pIns" onclick="inserisci()" disabled>Seleziona le consumazioni</button>
+    <div class="tot"><span>Oggi</span><span id="pTot">0 €</span></div>
+    <div class="tot" style="border:0;padding-top:0"><span>Saldo conto</span><span id="pSaldo">0 €</span></div>
+    <label>Versamento (salda il debito o lascia credito)</label>
+    <div class="row">
+      <input id="pImp" type="number" inputmode="decimal" step="0.5" placeholder="€">
+      <button class="g" onclick="incassa()">Versa</button>
+    </div>
+    <div class="ask" id="pAsk">
+      <b id="pAskT"></b>
+      <div class="row">
+        <button class="g" style="flex:1" onclick="inserisci()">✅ Inserisci</button>
+        <button style="flex:1" onclick="S.bozza={};chiudi()">🗑 Scarta</button>
+      </div>
+    </div>
+    <button style="width:100%;margin-top:10px" onclick="chiudiPersona()">Chiudi</button>
+  </div>
+</div>
+
+<!-- Sheet nuova persona -->
+<div class="ov" id="ovN" onclick="if(event.target===this)chiudi()">
+  <div class="sheet">
+    <h2>Aggiungi persona</h2>
+    <label>Nome e cognome</label>
+    <input id="nNome" placeholder="Es. Rossi Mario">
+    <button class="p" style="width:100%;margin-top:16px" onclick="nuovaPersona()">Aggiungi</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+const LS = {
+  get: (k, d) => { try { const v = localStorage.getItem('barcollo_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set: (k, v) => { try { localStorage.setItem('barcollo_' + k, JSON.stringify(v)); } catch (e) {} }
+};
+const TURNO = 'B';
+const oggi = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
+const S = {
+  cfg: Object.assign({ url: '', barista: '', soglia: 20 }, LS.get('cfg', {})),
+  sess: { turno: TURNO, data: oggi() },  // sempre oggi
+  listino: LS.get('listino', []),
+  personale: LS.get('personale', []),
+  bozza: {},                             // consumazioni selezionate, non ancora inserite
+  agg: {}, pag: {}, saldi: {},           // dal server
+  queue: LS.get('queue', []),            // movimenti non ancora confermati
+  cur: null, busy: false
+};
+const $ = id => document.getElementById(id);
+const eur = n => (Math.round(n * 100) / 100).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('on'), 1800); }
+function dot(s) { $('dot').className = 'dot ' + s; }
+function vibra() { try { navigator.vibrate && navigator.vibrate(15); } catch (e) {} }
+
+/* ---------- Dati combinati (server + coda locale) ---------- */
+function stato() {
+  const agg = JSON.parse(JSON.stringify(S.agg)), pag = Object.assign({}, S.pag), saldi = Object.assign({}, S.saldi);
+  S.queue.forEach(q => {                                  // operazioni non ancora sul server
+    const oggiQ = q.data === S.sess.data && q.turno === S.sess.turno;
+    if (q.tipo === 'pag') {
+      saldi[q.nome] = (saldi[q.nome] || 0) + q.importo;
+      if (oggiQ) pag[q.nome] = (pag[q.nome] || 0) + q.importo;
+    } else {
+      saldi[q.nome] = (saldi[q.nome] || 0) - q.qta * prezzo(q.voce);
+      if (oggiQ) { agg[q.nome] = agg[q.nome] || {}; agg[q.nome][q.voce] = (agg[q.nome][q.voce] || 0) + q.qta; }
+    }
+  });
+  return { agg, pag, saldi };
+}
+const r2 = n => Math.round(n * 100) / 100;
+const soglia = () => Number(S.cfg.soglia) || 20;   // arriva dal foglio Config, copia locale per l'offline
+const oltre = s => r2(s || 0) <= -soglia();
+function saldoHtml(s) {
+  s = r2(s || 0);
+  if (s < 0) return `<span class="neg">${oltre(s) ? '⚠️ ' : ''}deve ${eur(-s)}</span>`;
+  if (s > 0) return `<span class="pos">credito ${eur(s)}</span>`;
+  return '<span class="zero">in pari</span>';
+}
+const prezzo = v => (S.listino.find(l => l.voce === v) || {}).prezzo || 0;
+const emoji = v => (S.listino.find(l => l.voce === v) || {}).emoji || '•';
+function totNome(agg, n) { return Object.entries(agg[n] || {}).reduce((s, [v, q]) => s + q * prezzo(v), 0); }
+
+/* ---------- Rete ---------- */
+/* ---------- Demo locale: simula il backend Apps Script nel browser ---------- */
+const DEMO = {
+  seed() {
+    const nomi = ['Rossi Mario', 'Bianchi Luca', 'Verdi Giuseppe', 'Esposito Antonio', 'Romano Marco', 'Colombo Andrea', 'Ricci Davide', 'Marino Stefano', 'Greco Paolo', 'Bruno Simone', 'Gallo Matteo', 'Conti Alessandro', 'De Luca Francesco', 'Costa Roberto', 'Fontana Daniele'];
+    const ieri = (() => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return d.toISOString().slice(0, 7) + '-15'; })();   // saldi pregressi del mese scorso
+    const pag = [['Bianchi Luca', -18], ['Greco Paolo', -23.5], ['Verdi Giuseppe', 10], ['Ricci Davide', -6]]
+      .map(([nome, importo], i) => ({ id: 'seed' + i, tipo: 'pag', nome, importo, data: ieri, turno: TURNO }));
+    return {
+      listino: [['Caffè', '☕', .5], ['Cappuccino', '🥛', .8], ['Pasta', '🥐', 1], ['Piada', '🌯', 3], ['Aperitivo', '🍹', 2], ['Acqua/Bibita', '🥤', .5]]
+        .map(([voce, emoji, prezzo]) => ({ voce, emoji, prezzo })),
+      personale: nomi.map(nome => ({ nome, turno: TURNO })),
+      config: { SogliaDebito: 20 }, mov: [], pag
+    };
+  },
+  db() { let d = LS.get('demo_db', null); if (!d) { d = this.seed(); this.save(d); } return d; },
+  save(d) { LS.set('demo_db', d); },
+  get(p) {
+    const d = this.db(), prz = v => (d.listino.find(l => l.voce === v) || {}).prezzo || 0;
+    const base = { ok: true, listino: d.listino, personale: d.personale, config: d.config };
+    if (p.action === 'turno') {
+      const agg = {}, pag = {}, saldi = {};
+      d.mov.forEach(m => {
+        saldi[m.nome] = (saldi[m.nome] || 0) - m.qta * m.prezzo;
+        if (m.data === p.data && m.turno === p.turno) { agg[m.nome] = agg[m.nome] || {}; agg[m.nome][m.voce] = (agg[m.nome][m.voce] || 0) + m.qta; }
+      });
+      d.pag.forEach(x => {
+        saldi[x.nome] = (saldi[x.nome] || 0) + x.importo;
+        if (x.data === p.data && x.turno === p.turno) pag[x.nome] = (pag[x.nome] || 0) + x.importo;
+      });
+      return Object.assign(base, { agg, pag, saldi });
+    }
+    if (p.action === 'report') {
+      const report = {}, g = n => (report[n] = report[n] || { voci: {}, dovuto: 0, pagato: 0 });
+      d.mov.filter(m => m.data.startsWith(p.mese)).forEach(m => { const o = g(m.nome); o.voci[m.voce] = (o.voci[m.voce] || 0) + m.qta; o.dovuto += m.qta * m.prezzo; });
+      d.pag.filter(x => x.data.startsWith(p.mese)).forEach(x => g(x.nome).pagato += x.importo);
+      return { ok: true, report };
+    }
+    return base;
+  },
+  post(b) {
+    const d = this.db(), prz = v => (d.listino.find(l => l.voce === v) || {}).prezzo || 0, out = { ok: true };
+    if (b.action === 'sync') {
+      const ids = new Set([...d.mov, ...d.pag].map(x => x.id));
+      b.items.forEach(it => { if (ids.has(it.id)) return; if (it.tipo === 'pag') d.pag.push(it); else d.mov.push(Object.assign({}, it, { prezzo: prz(it.voce) })); });
+      out.done = b.items.map(i => i.id);
+    } else if (b.action === 'persona') {
+      if (!d.personale.some(p => p.nome.toLowerCase() === b.nome.toLowerCase())) d.personale.push({ nome: b.nome, turno: b.turno });
+    } else if (b.action === 'config') { d.config[b.chiave] = b.valore; out.config = d.config; }
+    this.save(d); return out;
+  }
+};
+function avviaDemo() {
+  S.cfg.url = 'demo'; S.cfg.barista = S.cfg.barista || 'Demo'; LS.set('cfg', S.cfg);
+  toast('🧪 Modalità demo attiva'); vai('banco'); carica();
+}
+function azzeraDemo() { LS.set('demo_db', null); S.queue = []; LS.set('queue', []); if (S.cfg.url === 'demo') carica(); toast('Demo azzerata'); }
+
+async function api(params) {
+  if (S.cfg.url === 'demo') return DEMO.get(params);
+  if (!S.cfg.url) throw new Error('URL non configurato');
+  const r = await fetch(S.cfg.url + '?' + new URLSearchParams(params));
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.error || 'errore');
+  return j;
+}
+async function post(body) {
+  if (S.cfg.url === 'demo') return DEMO.post(body);
+  if (!S.cfg.url) throw new Error('URL non configurato');
+  const r = await fetch(S.cfg.url, { method: 'POST', body: JSON.stringify(body) }); // text/plain: niente preflight CORS
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.error || 'errore');
+  return j;
+}
+async function carica() {
+  if (!S.sess || !S.cfg.url) return;
+  try {
+    const j = await api({ action: 'turno', data: S.sess.data, turno: S.sess.turno });
+    S.listino = j.listino; S.personale = j.personale; S.agg = j.agg; S.pag = j.pag; S.saldi = j.saldi || {};
+    if (j.config && j.config.SogliaDebito > 0) { S.cfg.soglia = j.config.SogliaDebito; LS.set('cfg', S.cfg); }
+    LS.set('listino', S.listino); LS.set('personale', S.personale);
+    if (!S.queue.length) dot('ok');
+    render();
+  } catch (e) { dot('err'); }
+}
+async function flush(manual) {
+  if (S.busy || !S.queue.length || !S.cfg.url) { renderQ(); return; }
+  S.busy = true; dot('wait');
+  try {
+    const items = S.queue.slice(0, 200);
+    const j = await post({ action: 'sync', items });
+    const done = new Set(j.done);
+    S.queue = S.queue.filter(q => !done.has(q.id)); LS.set('queue', S.queue);
+    S.busy = false;
+    await carica();
+    if (S.queue.length) setTimeout(flush, 300);
+    else dot('ok');
+    if (manual) toast('Inviato ✓');
+  } catch (e) {
+    S.busy = false; dot('err');
+    if (manual) toast('Offline: riprovo più tardi');
+  }
+  renderQ();
+}
+let flushT;
+function accoda(it, subito) {
+  checkGiorno();
+  it.id = uid(); it.ts = Date.now(); it.data = S.sess.data; it.turno = S.sess.turno; it.barista = S.cfg.barista;
+  S.queue.push(it); LS.set('queue', S.queue); renderQ(); dot('wait');
+  if (!subito) { clearTimeout(flushT); flushT = setTimeout(flush, 300); }
+}
+
+/* ---------- Azioni ---------- */
+function piu(voce, d) {
+  const { agg } = stato();
+  const q = ((agg[S.cur] || {})[voce] || 0) + (S.bozza[voce] || 0);
+  if (d < 0 && q <= 0) return;
+  vibra();
+  S.bozza[voce] = (S.bozza[voce] || 0) + d;
+  if (!S.bozza[voce]) delete S.bozza[voce];
+  $('pAsk').classList.remove('on');
+  renderPersona();
+}
+const bozzaTot = () => Object.entries(S.bozza).reduce((s, [v, q]) => s + q * prezzo(v), 0);
+async function inserisci() {
+  const voci = Object.entries(S.bozza).filter(([, q]) => q);
+  if (!voci.length || !S.cur) return;
+  const nome = S.cur, prima = stato().saldi[nome] || 0;
+  voci.forEach(([voce, qta]) => accoda({ tipo: 'mov', nome, voce, qta }, true));
+  S.bozza = {};
+  const dopo = stato().saldi[nome] || 0;
+  chiudi(); render();
+  if (!oltre(prima) && oltre(dopo)) {
+    try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch (e) {}
+    toast(`⚠️ ${nome} ha superato ${eur(soglia())} di debito`);
+  }
+  await flush();
+  if (!oltre(prima) && oltre(dopo)) return;
+  toast(S.queue.length ? '💾 Salvato sul telefono, invio appena c\'è rete' : `✅ Inserito per ${nome}`);
+}
+function chiudiPersona() {
+  const n = Object.keys(S.bozza).length;
+  if (!n && $('pImp').value) { toast('Versamento non registrato: premi Versa o svuota il campo'); return; }
+  if (!n) { chiudi(); return; }
+  $('pAskT').textContent = `⚠️ Ci sono consumazioni non inserite (${n} voc${n > 1 ? 'i' : 'e'}, ${eur(bozzaTot())}). Cosa faccio?`;
+  $('pAsk').classList.add('on');
+  $('pAsk').scrollIntoView({ behavior: 'smooth', block: 'end' });
+  try { navigator.vibrate && navigator.vibrate(60); } catch (e) {}
+}
+function incassa() {
+  const v = parseFloat(String($('pImp').value).replace(',', '.'));
+  if (!(v > 0)) { toast('Importo non valido'); return; }
+  accoda({ tipo: 'pag', nome: S.cur, importo: Math.round(v * 100) / 100 }, true); flush();
+  $('pImp').value = ''; toast('Versati ' + eur(v)); renderPersona(); render();
+}
+async function nuovaPersona() {
+  const n = $('nNome').value.trim(); if (!n) return;
+  const t = TURNO;
+  if (!S.personale.some(p => p.nome.toLowerCase() === n.toLowerCase())) S.personale.push({ nome: n, turno: t });
+  chiudi(); render(); apriPersona(n);
+  try { await post({ action: 'persona', nome: n, turno: t }); } catch (e) { toast('Persona salvata solo in locale'); }
+}
+
+/* ---------- UI ---------- */
+function vai(v) {
+  document.querySelectorAll('.view').forEach(e => e.classList.toggle('on', e.id === 'v-' + v));
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  if (v === 'storico' && !$('rep').innerHTML) caricaReport();
+  if (v === 'set') { $('sUrl').value = S.cfg.url; $('sBar').value = S.cfg.barista; $('sSoglia').value = soglia(); renderQ(); }
+}
+function chiudi() { document.querySelectorAll('.ov').forEach(o => o.classList.remove('on')); S.cur = null; S.bozza = {}; $('pAsk').classList.remove('on'); }
+
+function render() {
+  $('tb').textContent = (S.cfg.url === 'demo' ? '🧪 ' : '') + S.sess ? 'Turno ' + S.sess.turno + ' · ' + S.sess.data.split('-').reverse().slice(0, 2).join('/') : 'Apri turno';
+  renderBanco(); renderConto();
+}
+function renderQ() {
+  $('qn').textContent = S.queue.length ? S.queue.length + ' in coda' : '';
+  if ($('qInfo')) $('qInfo').textContent = S.queue.length ? S.queue.length + ' operazioni da inviare' : 'Tutto sincronizzato';
+}
+function renderBanco() {
+  const { agg, saldi } = stato();
+  const f = $('cerca').value.trim().toLowerCase();
+  const nomi = new Map();
+  S.personale.forEach(p => nomi.set(p.nome, 1));
+  Object.keys(agg).forEach(n => nomi.set(n, 1));     // chi ha consumato appare sempre
+  const lista = [...nomi.keys()].filter(n => !f || n.toLowerCase().includes(f))
+    .sort((a, b) => (totNome(agg, b) > 0) - (totNome(agg, a) > 0) || a.localeCompare(b));
+  if (!S.cfg.url) { $('grid').innerHTML = '<div class="empty" style="grid-column:1/-1">Configura l\'URL nelle ⚙️ Impostazioni<br><br><button class="p" onclick="avviaDemo()">🧪 Oppure prova la demo</button></div>'; return; }
+  $('grid').innerHTML = lista.map(n => {
+    const v = agg[n] || {}, t = totNome(agg, n);
+    const c = Object.entries(v).filter(([, q]) => q > 0).map(([k, q]) => emoji(k) + '×' + q).join('  ');
+    return `<div class="pc ${t > 0 ? 'has' : ''} ${oltre(saldi[n]) ? 'alert' : ''}" data-n="${esc(n)}"><div class="n">${esc(n)}</div>${t > 0 ? `<div class="t">${eur(t)}</div>` : ''}<div class="c">${c || '<span style="color:#666">—</span>'}</div><div class="s">${saldoHtml(saldi[n])}</div></div>`;
+  }).join('') + '<div class="pc add" onclick="$(\'nNome\').value=$(\'cerca\').value;$(\'ovN\').classList.add(\'on\');$(\'nNome\').focus()">＋ Aggiungi</div>';
+  $('grid').querySelectorAll('.pc[data-n]').forEach(e => e.onclick = () => apriPersona(e.dataset.n));
+}
+function apriPersona(n) {
+  S.cur = n; S.bozza = {}; $('pImp').value = ''; $('pAsk').classList.remove('on'); renderPersona(); $('ovP').classList.add('on');
+}
+function renderPersona() {
+  if (!S.cur) return;
+  const { agg, saldi } = stato(), v = agg[S.cur] || {}, t = totNome(agg, S.cur), sd = r2(saldi[S.cur] || 0);
+  $('pNome').textContent = S.cur;
+  $('pSub').innerHTML = (oltre(sd) ? `<div class="warn">⚠️ Debito oltre ${eur(soglia())}: chiedi un versamento</div>` : '') + 'Conto: ' + saldoHtml(sd);
+  $('pVoci').innerHTML = S.listino.map(l => {
+    const b = S.bozza[l.voce] || 0, q = (v[l.voce] || 0) + b;
+    return `<div class="vr ${b ? 'mod' : ''}"><div class="e">${esc(l.emoji)}</div><div class="l"><b>${esc(l.voce)}</b><small>${eur(l.prezzo)}</small></div>
+      <button data-v="${esc(l.voce)}" data-d="-1">−</button><div class="q">${q}<span class="d">${b ? (b > 0 ? '+' : '') + b : ''}</span></div><button class="plus" data-v="${esc(l.voce)}" data-d="1">+</button></div>`;
+  }).join('') || '<div class="empty">Listino vuoto: compila il foglio "Listino"</div>';
+  $('pVoci').querySelectorAll('button').forEach(b => b.onclick = () => piu(b.dataset.v, +b.dataset.d));
+  $('pTot').textContent = eur(t + bozzaTot());
+  const nb = Object.values(S.bozza).reduce((s, q) => s + Math.abs(q), 0), bt = bozzaTot();
+  $('pIns').disabled = !nb;
+  $('pIns').textContent = nb ? `✅ Inserisci ${nb} consumazion${nb > 1 ? 'i' : 'e'} (${bt >= 0 ? '+' : '−'}${eur(Math.abs(bt))})` : 'Seleziona le consumazioni';
+  $('pSaldo').innerHTML = saldoHtml(sd);
+  $('pImp').placeholder = sd < 0 ? 'Per saldare: ' + eur(-sd) : '€';
+}
+function renderConto() {
+  const { agg, saldi } = stato();
+  const nomi = Object.keys(saldi).filter(n => Math.abs(r2(saldi[n])) >= 0.01).sort((a, b) => saldi[a] - saldi[b] || a.localeCompare(b));
+  let D = 0, C = 0, O = 0;
+  Object.keys(agg).forEach(n => O += totNome(agg, n));
+  const rows = nomi.map(n => {
+    const s = r2(saldi[n]); if (s < 0) D -= s; else C += s;
+    return `<tr data-n="${esc(n)}" class="${oltre(s) ? 'alert' : ''}"><td>${esc(n)}</td><td class="n">${saldoHtml(s)}</td></tr>`;
+  }).join('');
+  $('contoTab').innerHTML = nomi.length ? `<table><tr><th>Nome</th><th class="n">Saldo</th></tr>${rows}</table>` : '<div class="empty">Tutti in pari 🎉</div>';
+  $('contoTab').querySelectorAll('tr[data-n]').forEach(r => r.onclick = () => apriPersona(r.dataset.n));
+  $('kDeb').textContent = eur(D); $('kCre').textContent = eur(C); $('kOggi').textContent = eur(O);
+}
+function riepilogoTesto() {
+  const { saldi } = stato();
+  const deb = Object.keys(saldi).filter(n => r2(saldi[n]) <= -0.01).sort((a, b) => saldi[a] - saldi[b]);
+  let s = `🍻 BARCOLLO — Turno ${S.sess.turno} · situazione al ${S.sess.data.split('-').reverse().join('/')}\n\n`;
+  if (!deb.length) return s + 'Tutti in pari 🎉';
+  let D = 0;
+  deb.forEach(n => { D -= saldi[n]; s += `• ${n}: ${eur(-saldi[n])}${oltre(saldi[n]) ? ' ⚠️' : ''}\n`; });
+  return s + `\nTotale da versare: ${eur(D)}`;
+}
+async function condividi() {
+  if (!S.sess) return;
+  const t = riepilogoTesto();
+  try { if (navigator.share) { await navigator.share({ text: t }); return; } } catch (e) { return; }
+  try { await navigator.clipboard.writeText(t); toast('Copiato negli appunti'); } catch (e) { toast('Copia non riuscita'); }
+}
+async function caricaReport() {
+  if (!$('mese').value) $('mese').value = oggi().slice(0, 7);
+  $('rep').innerHTML = '<div class="empty">Carico…</div>';
+  try {
+    const { report } = await api({ action: 'report', mese: $('mese').value });
+    const nomi = Object.keys(report);
+    if (!nomi.length) { $('rep').innerHTML = '<div class="empty">Nessun dato nel mese</div>'; return; }
+    let T = 0, P = 0; const tv = {};
+    nomi.forEach(n => { T += report[n].dovuto; P += report[n].pagato; Object.entries(report[n].voci).forEach(([v, q]) => tv[v] = (tv[v] || 0) + q); });
+    const caff = nomi.map(n => [n, report[n].voci['Caffè'] || 0]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    const mx = caff.length ? caff[0][1] : 1, med = ['🥇', '🥈', '🥉', '4°', '5°'];
+    $('rep').innerHTML =
+      `<div class="card"><h3>Mese</h3><div class="row" style="justify-content:space-between"><div><div class="sub" style="margin:0">Consumato</div><div class="big">${eur(T)}</div></div><div><div class="sub" style="margin:0">Versato</div><div class="big" style="color:var(--ok)">${eur(P)}</div></div></div>
+       <div class="sub" style="margin-top:10px">${Object.entries(tv).map(([v, q]) => emoji(v) + ' ' + q).join(' · ')}</div></div>` +
+      (caff.length ? `<div class="card"><h3>☕ Classifica caffeina</h3>${caff.map(([n, q], i) => `<div class="pod"><span style="width:28px">${med[i]}</span><span style="flex:1">${esc(n)}</span><div class="bar" style="width:${Math.max(8, q / mx * 90)}px"></div><b style="width:30px;text-align:right">${q}</b></div>`).join('')}</div>` : '') +
+      `<div class="card"><h3>Per persona</h3><table><tr><th>Nome</th><th class="n">Consumato</th><th class="n">Versato</th></tr>${nomi.sort().map(n => { const r = report[n]; return `<tr><td>${esc(n)}</td><td class="n">${eur(r.dovuto)}</td><td class="n">${eur(r.pagato)}</td></tr>`; }).join('')}</table></div>`;
+  } catch (e) { $('rep').innerHTML = `<div class="empty">Errore: ${esc(e.message)}</div>`; }
+}
+
+/* ---------- Giorno & impostazioni ---------- */
+function checkGiorno() {
+  const d = oggi();
+  if (S.sess.data !== d) { S.sess.data = d; S.agg = {}; S.pag = {}; render(); carica(); }
+}
+async function salvaSet() {
+  const ns = Number(String($('sSoglia').value).replace(',', '.')) || 20;
+  const cambiata = ns !== soglia();
+  S.cfg = { url: $('sUrl').value.trim(), barista: $('sBar').value.trim(), soglia: ns }; LS.set('cfg', S.cfg);
+  if (cambiata) {
+    try { await post({ action: 'config', chiave: 'SogliaDebito', valore: ns }); }
+    catch (e) { toast('Soglia salvata solo su questo telefono'); render(); return; }
+  }
+  toast('Salvato'); render(); carica(); flush();
+}
+async function testConn() {
+  const old = S.cfg.url; S.cfg.url = $('sUrl').value.trim();
+  try { const j = await api({ action: 'init' }); toast(`OK · ${j.listino.length} voci, ${j.personale.length} persone`); }
+  catch (e) { toast('Errore: ' + e.message); }
+  S.cfg.url = old;
+}
+
+/* ---------- Avvio ---------- */
+render(); renderQ();
+if (!S.cfg.url) vai('set');
+else { carica(); flush(); }
+setInterval(() => { checkGiorno(); if (document.visibilityState === 'visible') { S.queue.length ? flush() : carica(); } }, 15000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { checkGiorno(); carica(); flush(); } });
+window.addEventListener('online', () => flush());
+</script>
+</body>
+</html>

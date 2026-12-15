@@ -55,7 +55,7 @@ th{color:var(--mut);font-weight:600;font-size:12px;text-transform:uppercase}
 td.n,th.n{text-align:right}
 .neg{color:#ff5252;font-weight:700}.pos{color:var(--ok);font-weight:700}.zero{color:var(--mut)}
 .pc .s{font-size:13px;margin-top:4px}
-.pc .q{display:inline-block;font-size:10px;font-weight:800;background:#333;color:#ffb300;border-radius:4px;padding:1px 4px;margin-right:5px;vertical-align:2px}
+.q{display:inline-block;font-size:10px;font-weight:800;background:#333;color:#ffb300;border-radius:4px;padding:1px 4px;margin-right:5px;vertical-align:2px}
 .vr .d{font-size:12px;color:var(--amb);font-weight:800;display:block;text-align:center;min-height:14px}
 .vr.mod{outline:2px solid var(--amb)}
 .ins{width:100%;margin-top:12px;padding:16px;font-size:18px;background:var(--ok)}
@@ -75,7 +75,41 @@ label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
 .pod{display:flex;gap:8px;margin-bottom:6px;align-items:center}
 .pod .bar{height:10px;background:var(--red);border-radius:5px}
 .empty{color:var(--mut);text-align:center;padding:30px 10px}
-.lgrid{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;margin-top:10px}
+.lgrid{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;margin:10px auto 0;max-width:min(100%,calc((100vh - 200px) * 10 / 9))}
+.ln{flex-direction:column;line-height:1.05;overflow:hidden;padding:0 2px}
+.ln .cg{display:block;font-size:8.5px;font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.9;margin-top:1px}
+.ln.sel{outline:3px solid #fff;outline-offset:-3px;transform:scale(.92)}
+.selbar{position:fixed;left:0;right:0;bottom:calc(62px + env(safe-area-inset-bottom));z-index:7;background:#262626;border-top:2px solid var(--amb);padding:10px 12px;display:none;gap:8px;align-items:center}
+.selbar.on{display:flex}
+.selbar .t{flex:1;font-size:14px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qn{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.qn button{padding:8px 10px;font-size:13px;background:#333}
+.ldw{display:grid;gap:12px;grid-template-columns:minmax(0,1fr);grid-template-areas:"a" "b" "c"}
+.ldw .A{grid-area:a}.ldw .B{grid-area:b}.ldw .C{grid-area:c}
+.ldw .card{margin:0}
+@media (min-width:900px){
+  main{max-width:1280px;margin:0 auto}
+  .ldw{grid-template-columns:minmax(320px,420px) minmax(0,1fr);grid-template-rows:auto 1fr;grid-template-areas:"a b" "c b";align-items:start}
+  .ldw .B{position:sticky;top:70px}
+  .lgrid{gap:6px;max-width:min(100%,calc((100vh - 270px) * 10 / 9))}
+  .ln{font-size:clamp(14px,1.4vw,20px)}
+  .ln .cg{font-size:clamp(9px,.75vw,12px)}
+  .selbar{left:50%;transform:translateX(-50%);max-width:760px;border-radius:12px 12px 0 0}
+}
+tr.pers{cursor:pointer}
+#fsLot{position:fixed;inset:0;z-index:50;background:#0d0d0d;display:none;flex-direction:column;padding:14px 18px}
+#fsLot.on{display:flex}
+#fsLot .fh{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+#fsLot .fh h2{margin:0;font-size:clamp(20px,2.6vw,38px)}
+#fsLot .fh .sub{margin:0;font-size:clamp(13px,1.3vw,20px)}
+#fsLot .fp{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}
+#fsLot .fp span{background:#2a2400;border:1px solid #ffd600;border-radius:10px;padding:6px 12px;font-size:clamp(13px,1.2vw,19px)}
+#fsLot .fp b{color:#ffd600}
+#fsGrid{flex:1;display:grid;grid-template-columns:repeat(10,1fr);grid-template-rows:repeat(9,1fr);gap:clamp(4px,.6vw,10px);min-height:0;width:100%}
+#fsGrid .ln{aspect-ratio:auto;font-size:clamp(16px,2.2vw,40px);border-radius:10px;cursor:default}
+#fsGrid .ln .cg{font-size:clamp(9px,1vw,17px);margin-top:3px}
+#fsGrid .ln .rk{font-size:clamp(10px,.9vw,15px);top:3px;right:4px}
+#fsLot .fx{margin-left:auto}
 .ln{aspect-ratio:1;border-radius:7px;background:var(--card2);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;cursor:pointer;user-select:none;border:2px solid transparent}
 .ln.si{background:#1b5e20}.ln.no{background:#8e1b1b}.ln.satispay{background:#4a2c8f}
 .ln.win{border-color:#ffd600;box-shadow:0 0 0 2px #ffd600 inset}
@@ -219,6 +253,9 @@ label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
       <label><input type="checkbox" id="lChiusa" style="width:auto;margin-right:6px">Lotteria chiusa (archiviata)</label>
     </div>
     <button class="p" style="width:100%;margin-top:16px" onclick="salvaLot()">Salva</button>
+    <div id="lDelBox" style="display:none;margin-top:14px;border-top:1px solid #333;padding-top:12px">
+      <button id="lDel" style="width:100%;background:#3a1010;color:#ff8a80" onclick="eliminaLot()">🗑 Elimina lotteria</button>
+    </div>
     <button style="width:100%;margin-top:8px" onclick="chiudi()">Annulla</button>
   </div>
 </div>
@@ -231,6 +268,7 @@ label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
     <label>Nominativo</label>
     <input id="nmNome" list="dlNomi" placeholder="Scegli o scrivi un nome" autocomplete="off">
     <datalist id="dlNomi"></datalist>
+    <div class="qn" id="nmRecenti"></div>
     <label>Incassato</label>
     <div class="chips" id="nmInc">
       <button data-i="si" class="si">✅ Sì</button>
@@ -238,7 +276,7 @@ label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
       <button data-i="satispay" class="satispay">📱 Satispay</button>
     </div>
     <button class="ins" id="nmSalva" onclick="salvaNum()">✅ Inserisci</button>
-    <button id="nmLibera" style="width:100%;margin-top:8px;display:none" onclick="liberaNum()">🗑 Libera numero</button>
+    <button id="nmLibera" style="width:100%;margin-top:8px;display:none" onclick="liberaNum()">🗑 Libera</button>
     <button style="width:100%;margin-top:8px" onclick="chiudi()">Annulla</button>
   </div>
 </div>
@@ -310,6 +348,18 @@ label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
     <select id="nQual"><option value="">Altro / esterno</option><option>CR</option><option>CSE</option><option>CS</option><option>VC</option><option>VE</option><option>VF</option><option>VV</option></select>
     <button class="p" style="width:100%;margin-top:16px" onclick="nuovaPersona()">Aggiungi</button>
   </div>
+</div>
+
+<div class="selbar" id="selbar">
+  <div class="t" id="selTxt"></div>
+  <button onclick="selPulisci()">✕</button>
+  <button class="p" onclick="apriSel()">Assegna</button>
+</div>
+
+<div id="fsLot">
+  <div class="fh"><h2 id="fsTit"></h2><div class="sub" id="fsSub"></div><div class="fx row"><span class="sub" id="fsStat"></span><button onclick="chiudiFs()">✕ Chiudi</button></div></div>
+  <div class="fp" id="fsPremi"></div>
+  <div id="fsGrid"></div>
 </div>
 
 <div class="toast" id="toast"></div>
@@ -486,6 +536,7 @@ function vai(v) {
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
   if (v === 'storico' && !$('rep').innerHTML) caricaReport();
   if (v === 'lot') caricaLotterie();
+  renderSel();
   if (v === 'gest') apriGest();
   if (v === 'set') { $('sUrl').value = S.cfg.url; $('sBar').value = S.cfg.barista; $('sSoglia').value = soglia(); renderQ(); }
 }
@@ -615,6 +666,7 @@ function avvisoScript(msg) {
 const RUOTE = ['Bari', 'Cagliari', 'Firenze', 'Genova', 'Milano', 'Napoli', 'Palermo', 'Roma', 'Torino', 'Venezia', 'Nazionale'];
 const INC = { si: '✅ Sì', no: '❌ No', satispay: '📱 Satispay' };
 S.lot = LS.get('lotterie', []); if (!Array.isArray(S.lot)) S.lot = []; S.lotSel = null; S.lotEdit = null; S.num = null; S.numInc = 'no';
+const cognome = s => { const w = String(s).trim().split(/\s+/); return w.length > 1 ? w.slice(0, -1).join(' ') : w[0]; };   // "De Lorenzi Enrico" → "De Lorenzi"
 const lotCur = () => S.lot.find(l => l.id === S.lotSel);
 const dIt = s => s ? s.split('-').reverse().join('/') : '—';
 function statLot(l) {
@@ -634,7 +686,7 @@ function renderLot() {
   const l = lotCur();
   $('lotList').style.display = l ? 'none' : 'block';
   $('lotDett').style.display = l ? 'block' : 'none';
-  if (l) return renderLotDett(l);
+  if (l) { renderLotDett(l); renderFs(); return; }
   $('lotList').innerHTML = `<button class="p" style="width:100%;margin-bottom:12px" onclick="apriLot()">＋ Nuova lotteria</button>` +
     (S.lot.length ? S.lot.map(x => {
       const s = statLot(x);
@@ -650,10 +702,13 @@ function renderLotDett(l) {
   premi.forEach((pr, i) => { if (pr.vincente) vinc[pr.vincente] = i + 1; });
   const perNome = {};
   Object.entries(N).forEach(([n, x]) => (perNome[x.nome] = perNome[x.nome] || []).push([+n, x.inc]));
+  const estratta = l.data && l.data <= oggi();
+  const daLeggere = estratta && l.ruota && (!premi.length || premi.some(pr => !pr.vincente));
   $('lotDett').innerHTML = `
-    <div class="row" style="justify-content:space-between"><button class="back" onclick="S.lotSel=null;renderLot()">‹ Lotterie</button>
+    <div class="row" style="justify-content:space-between;margin-bottom:8px"><button class="back" onclick="selPulisci();S.lotSel=null;renderLot()">‹ Lotterie</button>
       <button onclick="apriLot('${esc(l.id)}')">✏️ Modifica</button></div>
-    <div class="card">
+    <div class="ldw">
+    <div class="A card">
       <h3 style="color:var(--tx);text-transform:none;letter-spacing:0;font-size:19px">🎟️ ${esc(l.nome)}</h3>
       <div class="sub" style="margin:0">Ruota di <b>${esc(l.ruota || '—')}</b> · estrazione <b>${dIt(l.data)}</b>${p ? ` · ${eur(p)} a numero` : ''}</div>
       <div class="row" style="justify-content:space-between;margin-top:12px">
@@ -662,21 +717,38 @@ function renderLotDett(l) {
         <div><div class="sub" style="margin:0">Da incassare</div><div class="big" style="color:#ff5252">${s.no}</div>${p ? `<div class="sub" style="margin:0">${eur(s.no * p)}</div>` : ''}</div>
       </div>
       <div class="sub" style="margin:6px 0 0">Di cui contanti ${s.si} · Satispay ${s.sp}</div>
-      ${premi.length ? `<div class="winbox" style="color:inherit;font-weight:400">${premi.map((pr, i) => {
-        const w = pr.vincente && N[pr.vincente];
-        return `<div class="premio"><span class="pos">${i + 1}°</span><span class="es ${pr.vincente ? 'on' : ''}">${pr.vincente || '?'}</span><span style="flex:1"><b>${esc(pr.desc || 'Premio ' + (i + 1))}</b><br><small style="color:#ccc">${!pr.vincente ? 'da estrarre' : w ? '🏆 ' + esc(qTxt(w.nome)) + (w.inc === 'no' ? ' — ⚠️ non ha ancora pagato' : '') : 'numero non venduto'}</small></span></div>`;
-      }).join('')}</div>` : ''}
+      <div class="winbox" style="color:inherit;font-weight:400">
+        ${premi.length ? premi.map((pr, i) => {
+          const w = pr.vincente && N[pr.vincente];
+          return `<div class="premio"><span class="pos">${i + 1}°</span><span class="es ${pr.vincente ? 'on' : ''}">${pr.vincente || '?'}</span><span style="flex:1"><b>${esc(pr.desc || 'Premio ' + (i + 1))}</b><br><small style="color:#ccc">${!pr.vincente ? 'da estrarre' : w ? '🏆 ' + esc(qTxt(w.nome)) + (w.inc === 'no' ? ' — ⚠️ non ha ancora pagato' : '') : 'numero non venduto'}</small></span></div>`;
+        }).join('') : '<div class="sub" style="margin:0">Nessun premio inserito</div>'}
+        <div class="row" style="margin-top:10px">
+          <button style="flex:1" onclick="apriLot('${esc(l.id)}', true)">🏆 ${premi.length ? 'Modifica premi' : 'Aggiungi premi'}</button>
+          ${daLeggere ? `<button class="p" style="flex:1" id="btLeggi" onclick="leggiEstr('${esc(l.id)}')">📡 Leggi estrazione</button>` : ''}
+        </div>
+      </div>
     </div>
-    <div class="leg"><span><i style="background:var(--card2)"></i>Libero</span><span><i style="background:#1b5e20"></i>Incassato</span><span><i style="background:#4a2c8f"></i>Satispay</span><span><i style="background:#8e1b1b"></i>Non pagato</span></div>
-    <div class="lgrid" id="lgrid">${Array.from({ length: 90 }, (_, i) => i + 1).map(n => `<div class="ln ${N[n] ? N[n].inc : ''} ${vinc[n] ? 'win' : ''}" data-n="${n}" title="${N[n] ? esc(N[n].nome) : 'libero'}">${n}${vinc[n] ? `<span class="rk">${vinc[n]}°</span>` : ''}</div>`).join('')}</div>
-    <div class="card" style="margin-top:12px"><h3>Per persona</h3>
+    <div class="B">
+      <div class="leg"><span><i style="background:var(--card2)"></i>Libero</span><span><i style="background:#1b5e20"></i>Incassato</span><span><i style="background:#4a2c8f"></i>Satispay</span><span><i style="background:#8e1b1b"></i>Non pagato</span><span>Tocca più numeri e premi Assegna</span></div>
+      <div class="lgrid" id="lgrid">${Array.from({ length: 90 }, (_, i) => i + 1).map(n => `<div class="ln ${N[n] ? N[n].inc : ''} ${vinc[n] ? 'win' : ''} ${S.sel.has(n) ? 'sel' : ''}" data-n="${n}" title="${N[n] ? esc(N[n].nome) : 'libero'}">${n}${N[n] ? `<span class="cg">${esc(cognome(N[n].nome))}</span>` : ''}${vinc[n] ? `<span class="rk">${vinc[n]}°</span>` : ''}</div>`).join('')}</div>
+      <div class="row" style="margin-top:10px">
+        <button style="flex:1" onclick="selLiberi()">Seleziona liberi</button>
+        <button style="flex:1" onclick="apriFs()">⛶ Schermo intero</button>
+        <button class="p" style="flex:1" onclick="condividiLot()">📤 Condividi</button>
+      </div>
+    </div>
+    <div class="C card"><h3>Per persona <small style="text-transform:none;letter-spacing:0">· tocca per selezionare i suoi numeri</small></h3>
       ${Object.keys(perNome).length ? `<table><tr><th>Nome</th><th>Numeri</th></tr>${Object.keys(perNome).sort(perGrado).map(nm =>
-        `<tr><td>${qTag(nm)}${esc(nm)}</td><td>${perNome[nm].sort((a, b) => a[0] - b[0]).map(([n, i]) => `<span style="white-space:nowrap">${n}${i === 'no' ? '❌' : i === 'satispay' ? '📱' : '✅'}</span>`).join(' ')}</td></tr>`).join('')}</table>` : '<div class="empty">Nessun numero venduto</div>'}
+        `<tr class="pers" data-nm="${esc(nm)}"><td>${qTag(nm)}${esc(nm)}</td><td>${perNome[nm].sort((a, b) => a[0] - b[0]).map(([n, i]) => `<span style="white-space:nowrap">${n}${i === 'no' ? '❌' : i === 'satispay' ? '📱' : '✅'}</span>`).join(' ')}</td></tr>`).join('')}</table>` : '<div class="empty">Nessun numero venduto</div>'}
     </div>
-    <button class="p" style="width:100%" onclick="condividiLot()">📤 Condividi lista numeri</button>`;
-  $('lgrid').querySelectorAll('.ln').forEach(c => c.onclick = () => apriNum(+c.dataset.n));
+    </div>`;
+  $('lgrid').querySelectorAll('.ln').forEach(c => c.onclick = () => selToggle(+c.dataset.n));
+  $('lotDett').querySelectorAll('tr.pers').forEach(r => r.onclick = () => {
+    selPulisci(); Object.entries(N).forEach(([n, x]) => { if (x.nome === r.dataset.nm) S.sel.add(+n); }); renderLot(); renderSel();
+  });
+  renderSel();
 }
-function apriLot(id) {
+function apriLot(id, premi) {
   const l = id ? S.lot.find(x => x.id === id) : null;
   S.lotEdit = id || null;
   $('lTit').textContent = l ? 'Modifica lotteria' : 'Nuova lotteria';
@@ -687,7 +759,10 @@ function apriLot(id) {
   $('lPremi').innerHTML = [0, 1, 2, 3, 4].map(i => `<div class="prow"><b>${i + 1}°</b><input class="d" placeholder="${i ? 'Premio ' + (i + 1) + ' (facoltativo)' : 'Es. cesto natalizio'}" value="${esc((pr[i] || {}).desc || '')}"><input class="e" type="number" inputmode="numeric" min="1" max="90" placeholder="estr." value="${(pr[i] || {}).vincente || ''}"></div>`).join('');
   $('lChiusa').checked = !!(l && l.stato === 'chiusa');
   $('lExtra').style.display = l ? 'block' : 'none';
+  $('lDelBox').style.display = l ? 'block' : 'none';
+  $('lDel').textContent = '🗑 Elimina lotteria'; S.delConf = false;
   $('ovL').classList.add('on');
+  if (premi) setTimeout(() => { $('lPremi').scrollIntoView({ block: 'center' }); $('lPremi').querySelector('.d').focus(); }, 150);
 }
 async function salvaLot() {
   const b = { action: 'lotteria', id: S.lotEdit, nome: $('lNome').value.trim(), ruota: $('lRuota').value, data: $('lData').value,
@@ -706,38 +781,110 @@ async function salvaLot() {
     chiudi(); renderLot(); toast('Lotteria salvata ✓');
   } catch (e) { avvisoScript('Non salvata: ' + e.message); }
 }
-function apriNum(n) {
-  const l = lotCur(); if (!l) return;
-  const x = (l.numeri || {})[n];
-  S.num = { n, prev: x ? x.nome : '' }; S.numInc = x ? x.inc : 'no';
-  $('nmTit').textContent = 'Numero ' + n;
-  $('nmSub').textContent = x ? 'Assegnato a ' + x.nome : 'Libero';
-  $('nmNome').value = x ? x.nome : '';
+/* --- vista a schermo intero (da proiettare / tablet al bar) --- */
+function renderFs() {
+  const l = lotCur(); if (!l || !$('fsLot').classList.contains('on')) return;
+  const N = l.numeri || {}, s = statLot(l), vinc = {};
+  (l.premi || []).forEach((pr, i) => { if (pr.vincente) vinc[pr.vincente] = i + 1; });
+  $('fsTit').textContent = '🎟️ ' + l.nome;
+  $('fsSub').textContent = `Ruota di ${l.ruota || '—'} · estrazione ${dIt(l.data)}`;
+  $('fsStat').textContent = `${s.venduti}/90 venduti · ${90 - s.venduti} liberi`;
+  $('fsPremi').innerHTML = (l.premi || []).map((pr, i) => `<span>${i + 1}° ${esc(pr.desc || 'Premio ' + (i + 1))}${pr.vincente ? ` → <b>${pr.vincente}</b> ${N[pr.vincente] ? '🏆 ' + esc(N[pr.vincente].nome) : '(non venduto)'}` : ''}</span>`).join('');
+  $('fsGrid').innerHTML = Array.from({ length: 90 }, (_, i) => i + 1).map(n => `<div class="ln ${N[n] ? N[n].inc : ''} ${vinc[n] ? 'win' : ''}">${n}${N[n] ? `<span class="cg">${esc(cognome(N[n].nome))}</span>` : ''}${vinc[n] ? `<span class="rk">${vinc[n]}°</span>` : ''}</div>`).join('');
+}
+function apriFs() {
+  $('fsLot').classList.add('on'); renderFs();
+  try { document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().catch(() => {}); } catch (e) {}
+}
+function chiudiFs() {
+  $('fsLot').classList.remove('on');
+  try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) {}
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('fsLot').classList.contains('on')) chiudiFs(); });
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) $('fsLot').classList.remove('on'); });
+
+/* --- selezione multipla e inserimento massivo --- */
+S.sel = new Set(); S.recenti = LS.get('recenti', []); S.lastInc = LS.get('lastInc', 'no');
+function selToggle(n) { S.sel.has(n) ? S.sel.delete(n) : S.sel.add(n); vibra(); const c = $('lgrid').querySelector(`[data-n="${n}"]`); if (c) c.classList.toggle('sel', S.sel.has(n)); renderSel(); }
+function selPulisci() { S.sel.clear(); document.querySelectorAll('.ln.sel').forEach(c => c.classList.remove('sel')); renderSel(); }
+function selLiberi() { const l = lotCur(); if (!l) return; selPulisci(); for (let n = 1; n <= 90; n++) if (!(l.numeri || {})[n]) S.sel.add(n); renderLot(); }
+function renderSel() {
+  const on = S.sel.size > 0 && $('v-lot').classList.contains('on') && !!lotCur();
+  $('selbar').classList.toggle('on', on);
+  if (on) $('selTxt').innerHTML = `<b>${S.sel.size}</b> selezionat${S.sel.size > 1 ? 'i' : 'o'}: ${[...S.sel].sort((a, b) => a - b).join(', ')}`;
+}
+function apriSel() {
+  const l = lotCur(); if (!l || !S.sel.size) return;
+  const N = l.numeri || {}, nums = [...S.sel].sort((a, b) => a - b);
+  const occ = nums.filter(n => N[n]), nomi = [...new Set(occ.map(n => N[n].nome))];
+  const incs = [...new Set(occ.map(n => N[n].inc))];
+  S.num = { nums, prev: Object.fromEntries(nums.map(n => [n, N[n] ? N[n].nome : ''])) };
+  $('nmTit').textContent = nums.length > 1 ? `${nums.length} numeri` : 'Numero ' + nums[0];
+  $('nmSub').innerHTML = nums.map(n => `<b>${n}</b>${N[n] ? ' (' + esc(N[n].nome) + ')' : ''}`).join(' · ');
+  $('nmNome').value = nomi.length === 1 && occ.length === nums.length ? nomi[0] : '';
   $('dlNomi').innerHTML = S.personale.map(p => p.nome).sort(perGrado).map(n => `<option value="${esc(n)}">${esc(qual(n))}</option>`).join('');
-  $('nmLibera').style.display = x ? 'block' : 'none';
-  $('nmSalva').textContent = x ? '✅ Aggiorna' : '✅ Inserisci';
-  setInc(S.numInc);
+  $('nmRecenti').innerHTML = S.recenti.slice(0, 6).map(n => `<button data-n="${esc(n)}">${esc(n)}</button>`).join('');
+  $('nmRecenti').querySelectorAll('button').forEach(b => b.onclick = () => { $('nmNome').value = b.dataset.n; });
+  $('nmLibera').style.display = occ.length ? 'block' : 'none';
+  $('nmLibera').textContent = occ.length > 1 ? `🗑 Libera ${occ.length} numeri` : '🗑 Libera numero';
+  setInc(incs.length === 1 && occ.length === nums.length ? incs[0] : S.lastInc);
+  aggTasto();
   $('ovNum').classList.add('on');
+  if (!$('nmNome').value) setTimeout(() => $('nmNome').focus(), 120);
+}
+function aggTasto() {
+  const n = S.num ? S.num.nums.length : 0, l = lotCur(), p = l ? l.prezzo || 0 : 0;
+  $('nmSalva').textContent = `✅ Inserisci ${n > 1 ? n + ' numeri' : ''}${p && n > 1 ? ' (' + eur(n * p) + ')' : ''}`;
 }
 function setInc(i) { S.numInc = i; $('nmInc').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.i === i)); }
-async function scriviNum(nome) {
+async function scriviNumeri(nome) {
   const l = lotCur(); if (!l || !S.num) return;
+  const items = S.num.nums.map(n => ({ num: n, prev: S.num.prev[n] }));
+  $('nmSalva').disabled = true;
   try {
-    const j = await post({ action: 'numero', lid: l.id, num: S.num.n, nome, inc: S.numInc, prev: S.num.prev, barista: S.cfg.barista });
+    const j = await post({ action: 'numeri', lid: l.id, items, nome, inc: S.numInc, barista: S.cfg.barista });
     S.lot = j.lotterie; LS.set('lotterie', S.lot);
-    const n = S.num.n; chiudi(); renderLot();
-    toast(nome ? `✅ ${n} → ${nome} (${INC[S.numInc]})` : `Numero ${n} libero`);
-  } catch (e) {
-    toast('⚠️ ' + e.message);
-    if (/già di/.test(e.message)) { chiudi(); caricaLotterie(); }
-  }
+    if (nome) { S.recenti = [nome, ...S.recenti.filter(x => x !== nome)].slice(0, 8); LS.set('recenti', S.recenti); S.lastInc = S.numInc; LS.set('lastInc', S.lastInc); }
+    chiudi(); selPulisci(); renderLot();
+    const f = j.fatti || [], c = j.conflitti || [];
+    let msg = nome ? `✅ ${f.length} numer${f.length === 1 ? 'o' : 'i'} → ${nome} (${INC[S.numInc]})` : `${f.length} numer${f.length === 1 ? 'o liberato' : 'i liberati'}`;
+    if (c.length) msg = `⚠️ Già presi da altri: ${c.map(x => x.num + ' (' + x.di + ')').join(', ')}. ` + (f.length ? msg : '');
+    toast(msg);
+  } catch (e) { avvisoScript(e.message); }
+  finally { $('nmSalva').disabled = false; }
 }
 function salvaNum() {
-  const nome = $('nmNome').value.trim();
-  if (!nome) { toast('Scegli un nominativo'); return; }
-  scriviNum(nome);
+  const nome = $('nmNome').value.trim().replace(/\s+/g, ' ');
+  if (!nome) { toast('Scegli un nominativo'); $('nmNome').focus(); return; }
+  scriviNumeri(nome);
 }
-function liberaNum() { scriviNum(''); }
+function liberaNum() { scriviNumeri(''); }
+$('nmNome').addEventListener('keydown', e => { if (e.key === 'Enter') salvaNum(); });
+
+async function eliminaLot() {
+  const l = S.lot.find(x => x.id === S.lotEdit); if (!l) return;
+  if (!S.delConf) {
+    S.delConf = true;
+    const v = Object.keys(l.numeri || {}).length;
+    $('lDel').textContent = `⚠️ Tocca ancora per eliminare "${l.nome}"${v ? ` e i suoi ${v} numeri venduti` : ''}`;
+    return;
+  }
+  try {
+    const j = await post({ action: 'eliminaLotteria', id: l.id, pin: gPin() });
+    S.lot = j.lotterie; LS.set('lotterie', S.lot); S.lotSel = null; chiudi(); selPulisci(); renderLot(); toast('Lotteria eliminata');
+  } catch (e) {
+    if (/PIN/.test(e.message)) toast('Serve il PIN gestione: entra prima in ⚙️ → 🔧 Gestione');
+    else avvisoScript(e.message);
+  }
+}
+async function leggiEstr(id) {
+  const b = $('btLeggi'); if (b) { b.disabled = true; b.textContent = '📡 Leggo…'; }
+  try {
+    const j = await post({ action: 'leggiEstrazione', id });
+    S.lot = j.lotterie; LS.set('lotterie', S.lot); renderLot();
+    toast(`📡 ${j.estrazione.ruota} ${dIt(j.estrazione.data)}: ${j.estrazione.estratti.join(' – ')}`);
+  } catch (e) { avvisoScript(e.message); if (b) { b.disabled = false; b.textContent = '📡 Leggi estrazione'; } }
+}
 function condividiLot() {
   const l = lotCur(); if (!l) return;
   const N = l.numeri || {}, s = statLot(l);

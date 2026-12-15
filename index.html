@@ -55,6 +55,7 @@ th{color:var(--mut);font-weight:600;font-size:12px;text-transform:uppercase}
 td.n,th.n{text-align:right}
 .neg{color:#ff5252;font-weight:700}.pos{color:var(--ok);font-weight:700}.zero{color:var(--mut)}
 .pc .s{font-size:13px;margin-top:4px}
+.pc .q{display:inline-block;font-size:10px;font-weight:800;background:#333;color:#ffb300;border-radius:4px;padding:1px 4px;margin-right:5px;vertical-align:2px}
 .vr .d{font-size:12px;color:var(--amb);font-weight:800;display:block;text-align:center;min-height:14px}
 .vr.mod{outline:2px solid var(--amb)}
 .ins{width:100%;margin-top:12px;padding:16px;font-size:18px;background:var(--ok)}
@@ -74,6 +75,22 @@ label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
 .pod{display:flex;gap:8px;margin-bottom:6px;align-items:center}
 .pod .bar{height:10px;background:var(--red);border-radius:5px}
 .empty{color:var(--mut);text-align:center;padding:30px 10px}
+.lgrid{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;margin-top:10px}
+.ln{aspect-ratio:1;border-radius:7px;background:var(--card2);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;cursor:pointer;user-select:none;border:2px solid transparent}
+.ln.si{background:#1b5e20}.ln.no{background:#8e1b1b}.ln.satispay{background:#4a2c8f}
+.ln.win{border-color:#ffd600;box-shadow:0 0 0 2px #ffd600 inset}
+.lcard{background:var(--card);border-radius:var(--r);padding:14px;margin-bottom:10px;cursor:pointer;border:1px solid #2c2c2c}
+.lcard h4{margin:0 0 4px;font-size:17px}
+.lcard.chiusa{opacity:.6}
+.leg{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--mut);margin-top:8px}
+.leg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px;vertical-align:-2px}
+.chips{display:flex;gap:8px}
+.chips button{flex:1;padding:14px 6px;border:2px solid #444}
+.chips button.on.si{background:#1b5e20;border-color:#43a047}
+.chips button.on.no{background:#8e1b1b;border-color:#e53935}
+.chips button.on.satispay{background:#4a2c8f;border-color:#7e57c2}
+.winbox{background:#3a3000;border:1px solid #ffd600;border-radius:12px;padding:12px;margin-top:10px;font-weight:700;color:#ffe57f}
+.back{background:none;padding:6px 0;color:var(--mut)}
 </style>
 </head>
 <body>
@@ -115,6 +132,12 @@ label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
     <div id="rep" style="margin-top:12px"></div>
   </section>
 
+  <!-- LOTTERIA -->
+  <section class="view" id="v-lot">
+    <div id="lotList"></div>
+    <div id="lotDett" style="display:none"></div>
+  </section>
+
   <!-- IMPOSTAZIONI -->
   <section class="view" id="v-set">
     <div class="card">
@@ -132,7 +155,7 @@ label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
     </div>
     <div class="card">
       <h3>🧪 Modalità demo</h3>
-      <div class="sub">Prova l'app senza Google Sheet: i dati restano solo in questo browser, con 15 nomi di prova e qualche debito già presente.</div>
+      <div class="sub">Prova l'app senza Google Sheet: i dati restano solo in questo browser, con il personale del turno B.</div>
       <div class="row">
         <button class="p" style="flex:1" onclick="avviaDemo()">Avvia demo</button>
         <button onclick="azzeraDemo()">Azzera demo</button>
@@ -151,8 +174,53 @@ label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
   <button class="on" data-v="banco" onclick="vai('banco')"><b>☕</b>Banco</button>
   <button data-v="conto" onclick="vai('conto')"><b>💶</b>Conti</button>
   <button data-v="storico" onclick="vai('storico')"><b>📊</b>Storico</button>
+  <button data-v="lot" onclick="vai('lot')"><b>🎟️</b>Lotteria</button>
   <button data-v="set" onclick="vai('set')"><b>⚙️</b>Impost.</button>
 </nav>
+
+<!-- Sheet lotteria (nuova / modifica) -->
+<div class="ov" id="ovL" onclick="if(event.target===this)chiudi()">
+  <div class="sheet">
+    <h2 id="lTit">Nuova lotteria</h2>
+    <label>Nome</label>
+    <input id="lNome" placeholder="Es. Lotteria di Natale">
+    <label>Ruota</label>
+    <select id="lRuota"></select>
+    <label>Data estrazione</label>
+    <input type="date" id="lData">
+    <div class="row">
+      <div style="flex:1"><label>Prezzo per numero (€)</label><input id="lPrezzo" type="number" inputmode="decimal" step="0.5" min="0" placeholder="Es. 5"></div>
+      <div style="flex:1"><label>Premio</label><input id="lPremio" placeholder="Es. cesto"></div>
+    </div>
+    <div id="lExtra" style="display:none">
+      <label>Numero vincente (1° estratto sulla ruota)</label>
+      <input id="lVinc" type="number" inputmode="numeric" min="1" max="90" placeholder="—">
+      <label><input type="checkbox" id="lChiusa" style="width:auto;margin-right:6px">Lotteria chiusa (archiviata)</label>
+    </div>
+    <button class="p" style="width:100%;margin-top:16px" onclick="salvaLot()">Salva</button>
+    <button style="width:100%;margin-top:8px" onclick="chiudi()">Annulla</button>
+  </div>
+</div>
+
+<!-- Sheet numero lotteria -->
+<div class="ov" id="ovNum" onclick="if(event.target===this)chiudi()">
+  <div class="sheet">
+    <h2 id="nmTit">Numero</h2>
+    <div class="sub" id="nmSub"></div>
+    <label>Nominativo</label>
+    <input id="nmNome" list="dlNomi" placeholder="Scegli o scrivi un nome" autocomplete="off">
+    <datalist id="dlNomi"></datalist>
+    <label>Incassato</label>
+    <div class="chips" id="nmInc">
+      <button data-i="si" class="si">✅ Sì</button>
+      <button data-i="no" class="no">❌ No</button>
+      <button data-i="satispay" class="satispay">📱 Satispay</button>
+    </div>
+    <button class="ins" id="nmSalva" onclick="salvaNum()">✅ Inserisci</button>
+    <button id="nmLibera" style="width:100%;margin-top:8px;display:none" onclick="liberaNum()">🗑 Libera numero</button>
+    <button style="width:100%;margin-top:8px" onclick="chiudi()">Annulla</button>
+  </div>
+</div>
 
 <!-- Sheet persona -->
 <div class="ov" id="ovP" onclick="if(event.target===this)chiudiPersona()">
@@ -241,6 +309,7 @@ function saldoHtml(s) {
   if (s > 0) return `<span class="pos">credito ${eur(s)}</span>`;
   return '<span class="zero">in pari</span>';
 }
+const qual = n => (S.personale.find(p => p.nome === n) || {}).qualifica || '';
 const prezzo = v => (S.listino.find(l => l.voce === v) || {}).prezzo || 0;
 const emoji = v => (S.listino.find(l => l.voce === v) || {}).emoji || '•';
 function totNome(agg, n) { return Object.entries(agg[n] || {}).reduce((s, [v, q]) => s + q * prezzo(v), 0); }
@@ -249,20 +318,20 @@ function totNome(agg, n) { return Object.entries(agg[n] || {}).reduce((s, [v, q]
 /* ---------- Demo locale: simula il backend Apps Script nel browser ---------- */
 const DEMO = {
   seed() {
-    const nomi = ['Rossi Mario', 'Bianchi Luca', 'Verdi Giuseppe', 'Esposito Antonio', 'Romano Marco', 'Colombo Andrea', 'Ricci Davide', 'Marino Stefano', 'Greco Paolo', 'Bruno Simone', 'Gallo Matteo', 'Conti Alessandro', 'De Luca Francesco', 'Costa Roberto', 'Fontana Daniele'];
+    const nomi = [['Arfelli Stefano', 'CR'], ['Giardini Luca', 'CSE'], ['Vitali Stefano', 'CSE'], ['Vandi Claudio', 'CS'], ['Battistini Stefano', 'CS'], ['Ruffilli Massimiliano', 'CS'], ['Castagnoli Marco', 'VC'], ['Bertozzi Claudio', 'VC'], ['Dogana Marco', 'VC'], ['Pelizza Andrea', 'VE'], ['Giunchi Claudio', 'VE'], ['Olivucci Robert', 'VE'], ['De Lorenzi Enrico', 'VE'], ['Dicandia Michele', 'VE'], ['Montini Lorenzo', 'VE'], ['Castrogiovanni Andrea', 'VF'], ['Capacci Luca', 'VF']];
     const ieri = (() => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return d.toISOString().slice(0, 7) + '-15'; })();   // saldi pregressi del mese scorso
-    const pag = [['Bianchi Luca', -18], ['Greco Paolo', -23.5], ['Verdi Giuseppe', 10], ['Ricci Davide', -6]]
-      .map(([nome, importo], i) => ({ id: 'seed' + i, tipo: 'pag', nome, importo, data: ieri, turno: TURNO }));
+    const pag = [];
     return {
       listino: [['Caffè', '☕', .5], ['Cappuccino', '🥛', .8], ['Pasta', '🥐', 1], ['Piada', '🌯', 3], ['Aperitivo', '🍹', 2], ['Acqua/Bibita', '🥤', .5]]
         .map(([voce, emoji, prezzo]) => ({ voce, emoji, prezzo })),
-      personale: nomi.map(nome => ({ nome, turno: TURNO })),
+      personale: nomi.map(([nome, qualifica]) => ({ nome, qualifica, turno: TURNO })),
       config: { SogliaDebito: 20 }, mov: [], pag
     };
   },
   db() { let d = LS.get('demo_db', null); if (!d) { d = this.seed(); this.save(d); } return d; },
   save(d) { LS.set('demo_db', d); },
   get(p) {
+    if (p.action === 'lotterie') return { ok: true, lotterie: this.db().lot || [] };
     const d = this.db(), prz = v => (d.listino.find(l => l.voce === v) || {}).prezzo || 0;
     const base = { ok: true, listino: d.listino, personale: d.personale, config: d.config };
     if (p.action === 'turno') {
@@ -294,6 +363,19 @@ const DEMO = {
     } else if (b.action === 'persona') {
       if (!d.personale.some(p => p.nome.toLowerCase() === b.nome.toLowerCase())) d.personale.push({ nome: b.nome, turno: b.turno });
     } else if (b.action === 'config') { d.config[b.chiave] = b.valore; out.config = d.config; }
+    else if (b.action === 'lotteria') {
+      d.lot = d.lot || [];
+      const rec = { nome: b.nome, ruota: b.ruota, data: b.data, prezzo: Number(b.prezzo) || 0, premio: b.premio || '', vincente: b.vincente === '' || b.vincente == null ? null : Number(b.vincente), stato: b.stato === 'chiusa' ? 'chiusa' : 'aperta' };
+      if (b.id) Object.assign(d.lot.find(l => l.id === b.id), rec);
+      else { b.id = uid().slice(-8); d.lot.push(Object.assign({ id: b.id, numeri: {} }, rec)); }
+      out.id = b.id;
+    } else if (b.action === 'numero') {
+      const l = (d.lot || []).find(x => x.id === b.lid); if (!l) throw new Error('lotteria non trovata');
+      const att = (l.numeri[b.num] || {}).nome || '';
+      if (att && att !== (b.prev || '') && att !== b.nome) throw new Error('Il numero ' + b.num + ' è già di ' + att);
+      if (!b.nome) delete l.numeri[b.num]; else l.numeri[b.num] = { nome: b.nome, inc: b.inc };
+    }
+    if (b.action === 'lotteria' || b.action === 'numero') out.lotterie = d.lot;
     this.save(d); return out;
   }
 };
@@ -413,6 +495,7 @@ function vai(v) {
   document.querySelectorAll('.view').forEach(e => e.classList.toggle('on', e.id === 'v-' + v));
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
   if (v === 'storico' && !$('rep').innerHTML) caricaReport();
+  if (v === 'lot') caricaLotterie();
   if (v === 'set') { $('sUrl').value = S.cfg.url; $('sBar').value = S.cfg.barista; $('sSoglia').value = soglia(); renderQ(); }
 }
 function chiudi() { document.querySelectorAll('.ov').forEach(o => o.classList.remove('on')); S.cur = null; S.bozza = {}; $('pAsk').classList.remove('on'); }
@@ -437,7 +520,7 @@ function renderBanco() {
   $('grid').innerHTML = lista.map(n => {
     const v = agg[n] || {}, t = totNome(agg, n);
     const c = Object.entries(v).filter(([, q]) => q > 0).map(([k, q]) => emoji(k) + '×' + q).join('  ');
-    return `<div class="pc ${t > 0 ? 'has' : ''} ${oltre(saldi[n]) ? 'alert' : ''}" data-n="${esc(n)}"><div class="n">${esc(n)}</div>${t > 0 ? `<div class="t">${eur(t)}</div>` : ''}<div class="c">${c || '<span style="color:#666">—</span>'}</div><div class="s">${saldoHtml(saldi[n])}</div></div>`;
+    return `<div class="pc ${t > 0 ? 'has' : ''} ${oltre(saldi[n]) ? 'alert' : ''}" data-n="${esc(n)}"><div class="n">${qual(n) ? `<span class="q">${esc(qual(n))}</span>` : ''}${esc(n)}</div>${t > 0 ? `<div class="t">${eur(t)}</div>` : ''}<div class="c">${c || '<span style="color:#666">—</span>'}</div><div class="s">${saldoHtml(saldi[n])}</div></div>`;
   }).join('') + '<div class="pc add" onclick="$(\'nNome\').value=$(\'cerca\').value;$(\'ovN\').classList.add(\'on\');$(\'nNome\').focus()">＋ Aggiungi</div>';
   $('grid').querySelectorAll('.pc[data-n]').forEach(e => e.onclick = () => apriPersona(e.dataset.n));
 }
@@ -531,11 +614,146 @@ async function testConn() {
   S.cfg.url = old;
 }
 
+/* ---------- Lotteria ---------- */
+const RUOTE = ['Bari', 'Cagliari', 'Firenze', 'Genova', 'Milano', 'Napoli', 'Palermo', 'Roma', 'Torino', 'Venezia', 'Nazionale'];
+const INC = { si: '✅ Sì', no: '❌ No', satispay: '📱 Satispay' };
+S.lot = LS.get('lotterie', []); S.lotSel = null; S.lotEdit = null; S.num = null; S.numInc = 'no';
+const lotCur = () => S.lot.find(l => l.id === S.lotSel);
+const dIt = s => s ? s.split('-').reverse().join('/') : '—';
+function statLot(l) {
+  const v = Object.values(l.numeri || {}), c = k => v.filter(x => x.inc === k).length;
+  return { venduti: v.length, si: c('si'), no: c('no'), sp: c('satispay') };
+}
+async function caricaLotterie() {
+  renderLot();
+  if (!S.cfg.url) return;
+  try { const j = await api({ action: 'lotterie' }); S.lot = j.lotterie; LS.set('lotterie', S.lot); renderLot(); }
+  catch (e) { toast('Lotterie: ' + e.message); }
+}
+function renderLot() {
+  const l = lotCur();
+  $('lotList').style.display = l ? 'none' : 'block';
+  $('lotDett').style.display = l ? 'block' : 'none';
+  if (l) return renderLotDett(l);
+  $('lotList').innerHTML = `<button class="p" style="width:100%;margin-bottom:12px" onclick="apriLot()">＋ Nuova lotteria</button>` +
+    (S.lot.length ? S.lot.map(x => {
+      const s = statLot(x);
+      return `<div class="lcard ${x.stato === 'chiusa' ? 'chiusa' : ''}" data-id="${esc(x.id)}"><h4>🎟️ ${esc(x.nome)}${x.stato === 'chiusa' ? ' · chiusa' : ''}</h4>
+        <div class="sub" style="margin:0">Ruota di ${esc(x.ruota || '—')} · estrazione ${dIt(x.data)}</div>
+        <div class="sub" style="margin:6px 0 0">${s.venduti}/90 venduti · incassati ${s.si + s.sp} · da incassare <b class="${s.no ? 'neg' : 'zero'}">${s.no}</b>${x.vincente ? ` · 🏆 ${x.vincente}` : ''}</div></div>`;
+    }).join('') : '<div class="empty">Nessuna lotteria. Creane una con ＋</div>');
+  $('lotList').querySelectorAll('.lcard').forEach(c => c.onclick = () => { S.lotSel = c.dataset.id; renderLot(); window.scrollTo(0, 0); });
+}
+function renderLotDett(l) {
+  const s = statLot(l), p = l.prezzo || 0, N = l.numeri || {};
+  const win = l.vincente && N[l.vincente];
+  const perNome = {};
+  Object.entries(N).forEach(([n, x]) => (perNome[x.nome] = perNome[x.nome] || []).push([+n, x.inc]));
+  $('lotDett').innerHTML = `
+    <div class="row" style="justify-content:space-between"><button class="back" onclick="S.lotSel=null;renderLot()">‹ Lotterie</button>
+      <button onclick="apriLot('${esc(l.id)}')">✏️ Modifica</button></div>
+    <div class="card">
+      <h3 style="color:var(--tx);text-transform:none;letter-spacing:0;font-size:19px">🎟️ ${esc(l.nome)}</h3>
+      <div class="sub" style="margin:0">Ruota di <b>${esc(l.ruota || '—')}</b> · estrazione <b>${dIt(l.data)}</b>${p ? ` · ${eur(p)} a numero` : ''}${l.premio ? ` · premio: ${esc(l.premio)}` : ''}</div>
+      <div class="row" style="justify-content:space-between;margin-top:12px">
+        <div><div class="sub" style="margin:0">Venduti</div><div class="big">${s.venduti}<span style="font-size:15px;color:var(--mut)">/90</span></div></div>
+        <div><div class="sub" style="margin:0">Incassati</div><div class="big" style="color:var(--ok)">${s.si + s.sp}</div>${p ? `<div class="sub" style="margin:0">${eur((s.si + s.sp) * p)}</div>` : ''}</div>
+        <div><div class="sub" style="margin:0">Da incassare</div><div class="big" style="color:#ff5252">${s.no}</div>${p ? `<div class="sub" style="margin:0">${eur(s.no * p)}</div>` : ''}</div>
+      </div>
+      <div class="sub" style="margin:6px 0 0">Di cui contanti ${s.si} · Satispay ${s.sp}</div>
+      ${l.vincente ? `<div class="winbox">🏆 Estratto il ${l.vincente}: ${win ? esc(win.nome) + (win.inc === 'no' ? ' (non ha ancora pagato!)' : '') : 'numero non venduto'}</div>` : ''}
+    </div>
+    <div class="leg"><span><i style="background:var(--card2)"></i>Libero</span><span><i style="background:#1b5e20"></i>Incassato</span><span><i style="background:#4a2c8f"></i>Satispay</span><span><i style="background:#8e1b1b"></i>Non pagato</span></div>
+    <div class="lgrid" id="lgrid">${Array.from({ length: 90 }, (_, i) => i + 1).map(n => `<div class="ln ${N[n] ? N[n].inc : ''} ${l.vincente === n ? 'win' : ''}" data-n="${n}" title="${N[n] ? esc(N[n].nome) : 'libero'}">${n}</div>`).join('')}</div>
+    <div class="card" style="margin-top:12px"><h3>Per persona</h3>
+      ${Object.keys(perNome).length ? `<table><tr><th>Nome</th><th>Numeri</th></tr>${Object.keys(perNome).sort().map(nm =>
+        `<tr><td>${esc(nm)}</td><td>${perNome[nm].sort((a, b) => a[0] - b[0]).map(([n, i]) => `<span style="white-space:nowrap">${n}${i === 'no' ? '❌' : i === 'satispay' ? '📱' : '✅'}</span>`).join(' ')}</td></tr>`).join('')}</table>` : '<div class="empty">Nessun numero venduto</div>'}
+    </div>
+    <button class="p" style="width:100%" onclick="condividiLot()">📤 Condividi lista numeri</button>`;
+  $('lgrid').querySelectorAll('.ln').forEach(c => c.onclick = () => apriNum(+c.dataset.n));
+}
+function apriLot(id) {
+  const l = id ? S.lot.find(x => x.id === id) : null;
+  S.lotEdit = id || null;
+  $('lTit').textContent = l ? 'Modifica lotteria' : 'Nuova lotteria';
+  $('lRuota').innerHTML = RUOTE.map(r => `<option ${l && l.ruota === r ? 'selected' : ''}>${r}</option>`).join('');
+  $('lNome').value = l ? l.nome : ''; $('lData').value = l ? l.data : '';
+  $('lPrezzo').value = l ? l.prezzo || '' : ''; $('lPremio').value = l ? l.premio : '';
+  $('lVinc').value = l && l.vincente ? l.vincente : ''; $('lChiusa').checked = !!(l && l.stato === 'chiusa');
+  $('lExtra').style.display = l ? 'block' : 'none';
+  $('ovL').classList.add('on');
+}
+async function salvaLot() {
+  const b = { action: 'lotteria', id: S.lotEdit, nome: $('lNome').value.trim(), ruota: $('lRuota').value, data: $('lData').value,
+    prezzo: parseFloat(String($('lPrezzo').value).replace(',', '.')) || 0, premio: $('lPremio').value.trim(),
+    vincente: $('lVinc').value, stato: $('lChiusa').checked ? 'chiusa' : 'aperta' };
+  if (!b.nome) { toast('Dai un nome alla lotteria'); return; }
+  if (!b.data) { toast('Inserisci la data di estrazione'); return; }
+  if (b.vincente !== '' && !(+b.vincente >= 1 && +b.vincente <= 90)) { toast('Il vincente va da 1 a 90'); return; }
+  try {
+    const j = await post(b);
+    S.lot = j.lotterie; LS.set('lotterie', S.lot); S.lotSel = j.id || b.id;
+    chiudi(); renderLot(); toast('Lotteria salvata ✓');
+  } catch (e) { toast('Non salvata: ' + e.message); }
+}
+function apriNum(n) {
+  const l = lotCur(); if (!l) return;
+  const x = (l.numeri || {})[n];
+  S.num = { n, prev: x ? x.nome : '' }; S.numInc = x ? x.inc : 'no';
+  $('nmTit').textContent = 'Numero ' + n;
+  $('nmSub').textContent = x ? 'Assegnato a ' + x.nome : 'Libero';
+  $('nmNome').value = x ? x.nome : '';
+  $('dlNomi').innerHTML = S.personale.map(p => `<option value="${esc(p.nome)}">`).join('');
+  $('nmLibera').style.display = x ? 'block' : 'none';
+  $('nmSalva').textContent = x ? '✅ Aggiorna' : '✅ Inserisci';
+  setInc(S.numInc);
+  $('ovNum').classList.add('on');
+}
+function setInc(i) { S.numInc = i; $('nmInc').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.i === i)); }
+async function scriviNum(nome) {
+  const l = lotCur(); if (!l || !S.num) return;
+  try {
+    const j = await post({ action: 'numero', lid: l.id, num: S.num.n, nome, inc: S.numInc, prev: S.num.prev, barista: S.cfg.barista });
+    S.lot = j.lotterie; LS.set('lotterie', S.lot);
+    const n = S.num.n; chiudi(); renderLot();
+    toast(nome ? `✅ ${n} → ${nome} (${INC[S.numInc]})` : `Numero ${n} libero`);
+  } catch (e) {
+    toast('⚠️ ' + e.message);
+    if (/già di/.test(e.message)) { chiudi(); caricaLotterie(); }
+  }
+}
+function salvaNum() {
+  const nome = $('nmNome').value.trim();
+  if (!nome) { toast('Scegli un nominativo'); return; }
+  scriviNum(nome);
+}
+function liberaNum() { scriviNum(''); }
+function condividiLot() {
+  const l = lotCur(); if (!l) return;
+  const N = l.numeri || {}, s = statLot(l);
+  let t = `🎟️ ${l.nome}\nRuota di ${l.ruota} · estrazione ${dIt(l.data)}${l.premio ? '\nPremio: ' + l.premio : ''}\n\n`;
+  for (let n = 1; n <= 90; n++) if (N[n]) t += `${n} – ${N[n].nome}${N[n].inc === 'no' ? ' ❌' : N[n].inc === 'satispay' ? ' 📱' : ' ✅'}\n`;
+  t += `\nVenduti ${s.venduti}/90 · da incassare ${s.no}`;
+  const liberi = Array.from({ length: 90 }, (_, i) => i + 1).filter(n => !N[n]);
+  if (liberi.length && liberi.length < 90) t += `\nLiberi: ${liberi.join(', ')}`;
+  if (l.vincente) t += `\n\n🏆 Estratto ${l.vincente}: ${N[l.vincente] ? N[l.vincente].nome : 'non venduto'}`;
+  (async () => {
+    try { if (navigator.share) { await navigator.share({ text: t }); return; } } catch (e) { return; }
+    try { await navigator.clipboard.writeText(t); toast('Copiato negli appunti'); } catch (e) { toast('Copia non riuscita'); }
+  })();
+}
+$('nmInc').querySelectorAll('button').forEach(b => b.onclick = () => setInc(b.dataset.i));
+
 /* ---------- Avvio ---------- */
 render(); renderQ();
 if (!S.cfg.url) vai('set');
 else { carica(); flush(); }
-setInterval(() => { checkGiorno(); if (document.visibilityState === 'visible') { S.queue.length ? flush() : carica(); } }, 15000);
+setInterval(() => {
+  checkGiorno();
+  if (document.visibilityState !== 'visible') return;
+  S.queue.length ? flush() : carica();
+  if ($('v-lot').classList.contains('on') && !document.querySelector('.ov.on')) caricaLotterie();   // vede i numeri presi dagli altri baristi
+}, 15000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { checkGiorno(); carica(); flush(); } });
 window.addEventListener('online', () => flush());
 </script>

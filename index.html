@@ -91,6 +91,16 @@ label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
 .chips button.on.satispay{background:#4a2c8f;border-color:#7e57c2}
 .winbox{background:#3a3000;border:1px solid #ffd600;border-radius:12px;padding:12px;margin-top:10px;font-weight:700;color:#ffe57f}
 .back{background:none;padding:6px 0;color:var(--mut)}
+.prow{display:flex;gap:6px;align-items:center;margin-bottom:6px}
+.prow b{width:28px;color:var(--amb);text-align:center}
+.prow input.e{width:72px;flex:none;text-align:center}
+.ln .rk{position:absolute;top:-6px;right:-6px;background:#ffd600;color:#000;font-size:9px;font-weight:900;border-radius:8px;padding:1px 4px}
+.ln{position:relative}
+.premio{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid #2a2a2a}
+.premio:last-child{border:0}
+.premio .pos{width:30px;font-weight:900;color:var(--amb)}
+.premio .es{min-width:38px;height:38px;border-radius:8px;background:var(--card2);display:flex;align-items:center;justify-content:center;font-weight:800}
+.premio .es.on{background:#ffd600;color:#000}
 .gtabs{display:flex;gap:6px;margin-bottom:12px}
 .gtabs button{flex:1}.gtabs button.on{background:var(--red)}
 .grow{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:12px;padding:12px;margin-bottom:6px;cursor:pointer}
@@ -201,13 +211,11 @@ label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
     <select id="lRuota"></select>
     <label>Data estrazione</label>
     <input type="date" id="lData">
-    <div class="row">
-      <div style="flex:1"><label>Prezzo per numero (€)</label><input id="lPrezzo" type="number" inputmode="decimal" step="0.5" min="0" placeholder="Es. 5"></div>
-      <div style="flex:1"><label>Premio</label><input id="lPremio" placeholder="Es. cesto"></div>
-    </div>
+    <label>Prezzo per numero (€)</label>
+    <input id="lPrezzo" type="number" inputmode="decimal" step="0.5" min="0" placeholder="Es. 5">
+    <label>Premi (fino a 5) — l'estratto si inserisce dopo l'estrazione</label>
+    <div id="lPremi"></div>
     <div id="lExtra" style="display:none">
-      <label>Numero vincente (1° estratto sulla ruota)</label>
-      <input id="lVinc" type="number" inputmode="numeric" min="1" max="90" placeholder="—">
       <label><input type="checkbox" id="lChiusa" style="width:auto;margin-right:6px">Lotteria chiusa (archiviata)</label>
     </div>
     <button class="p" style="width:100%;margin-top:16px" onclick="salvaLot()">Salva</button>
@@ -632,13 +640,14 @@ function renderLot() {
       const s = statLot(x);
       return `<div class="lcard ${x.stato === 'chiusa' ? 'chiusa' : ''}" data-id="${esc(x.id)}"><h4>🎟️ ${esc(x.nome)}${x.stato === 'chiusa' ? ' · chiusa' : ''}</h4>
         <div class="sub" style="margin:0">Ruota di ${esc(x.ruota || '—')} · estrazione ${dIt(x.data)}</div>
-        <div class="sub" style="margin:6px 0 0">${s.venduti}/90 venduti · incassati ${s.si + s.sp} · da incassare <b class="${s.no ? 'neg' : 'zero'}">${s.no}</b>${x.vincente ? ` · 🏆 ${x.vincente}` : ''}</div></div>`;
+        <div class="sub" style="margin:6px 0 0">${s.venduti}/90 venduti · incassati ${s.si + s.sp} · da incassare <b class="${s.no ? 'neg' : 'zero'}">${s.no}</b>${(x.premi || []).length ? ` · 🏆 ${x.premi.length} prem${x.premi.length > 1 ? 'i' : 'io'}` : ''}</div></div>`;
     }).join('') : '<div class="empty">Nessuna lotteria. Creane una con ＋</div>');
   $('lotList').querySelectorAll('.lcard').forEach(c => c.onclick = () => { S.lotSel = c.dataset.id; renderLot(); window.scrollTo(0, 0); });
 }
 function renderLotDett(l) {
   const s = statLot(l), p = l.prezzo || 0, N = l.numeri || {};
-  const win = l.vincente && N[l.vincente];
+  const premi = l.premi || [], vinc = {};
+  premi.forEach((pr, i) => { if (pr.vincente) vinc[pr.vincente] = i + 1; });
   const perNome = {};
   Object.entries(N).forEach(([n, x]) => (perNome[x.nome] = perNome[x.nome] || []).push([+n, x.inc]));
   $('lotDett').innerHTML = `
@@ -646,17 +655,20 @@ function renderLotDett(l) {
       <button onclick="apriLot('${esc(l.id)}')">✏️ Modifica</button></div>
     <div class="card">
       <h3 style="color:var(--tx);text-transform:none;letter-spacing:0;font-size:19px">🎟️ ${esc(l.nome)}</h3>
-      <div class="sub" style="margin:0">Ruota di <b>${esc(l.ruota || '—')}</b> · estrazione <b>${dIt(l.data)}</b>${p ? ` · ${eur(p)} a numero` : ''}${l.premio ? ` · premio: ${esc(l.premio)}` : ''}</div>
+      <div class="sub" style="margin:0">Ruota di <b>${esc(l.ruota || '—')}</b> · estrazione <b>${dIt(l.data)}</b>${p ? ` · ${eur(p)} a numero` : ''}</div>
       <div class="row" style="justify-content:space-between;margin-top:12px">
         <div><div class="sub" style="margin:0">Venduti</div><div class="big">${s.venduti}<span style="font-size:15px;color:var(--mut)">/90</span></div></div>
         <div><div class="sub" style="margin:0">Incassati</div><div class="big" style="color:var(--ok)">${s.si + s.sp}</div>${p ? `<div class="sub" style="margin:0">${eur((s.si + s.sp) * p)}</div>` : ''}</div>
         <div><div class="sub" style="margin:0">Da incassare</div><div class="big" style="color:#ff5252">${s.no}</div>${p ? `<div class="sub" style="margin:0">${eur(s.no * p)}</div>` : ''}</div>
       </div>
       <div class="sub" style="margin:6px 0 0">Di cui contanti ${s.si} · Satispay ${s.sp}</div>
-      ${l.vincente ? `<div class="winbox">🏆 Estratto il ${l.vincente}: ${win ? esc(win.nome) + (win.inc === 'no' ? ' (non ha ancora pagato!)' : '') : 'numero non venduto'}</div>` : ''}
+      ${premi.length ? `<div class="winbox" style="color:inherit;font-weight:400">${premi.map((pr, i) => {
+        const w = pr.vincente && N[pr.vincente];
+        return `<div class="premio"><span class="pos">${i + 1}°</span><span class="es ${pr.vincente ? 'on' : ''}">${pr.vincente || '?'}</span><span style="flex:1"><b>${esc(pr.desc || 'Premio ' + (i + 1))}</b><br><small style="color:#ccc">${!pr.vincente ? 'da estrarre' : w ? '🏆 ' + esc(qTxt(w.nome)) + (w.inc === 'no' ? ' — ⚠️ non ha ancora pagato' : '') : 'numero non venduto'}</small></span></div>`;
+      }).join('')}</div>` : ''}
     </div>
     <div class="leg"><span><i style="background:var(--card2)"></i>Libero</span><span><i style="background:#1b5e20"></i>Incassato</span><span><i style="background:#4a2c8f"></i>Satispay</span><span><i style="background:#8e1b1b"></i>Non pagato</span></div>
-    <div class="lgrid" id="lgrid">${Array.from({ length: 90 }, (_, i) => i + 1).map(n => `<div class="ln ${N[n] ? N[n].inc : ''} ${l.vincente === n ? 'win' : ''}" data-n="${n}" title="${N[n] ? esc(N[n].nome) : 'libero'}">${n}</div>`).join('')}</div>
+    <div class="lgrid" id="lgrid">${Array.from({ length: 90 }, (_, i) => i + 1).map(n => `<div class="ln ${N[n] ? N[n].inc : ''} ${vinc[n] ? 'win' : ''}" data-n="${n}" title="${N[n] ? esc(N[n].nome) : 'libero'}">${n}${vinc[n] ? `<span class="rk">${vinc[n]}°</span>` : ''}</div>`).join('')}</div>
     <div class="card" style="margin-top:12px"><h3>Per persona</h3>
       ${Object.keys(perNome).length ? `<table><tr><th>Nome</th><th>Numeri</th></tr>${Object.keys(perNome).sort(perGrado).map(nm =>
         `<tr><td>${qTag(nm)}${esc(nm)}</td><td>${perNome[nm].sort((a, b) => a[0] - b[0]).map(([n, i]) => `<span style="white-space:nowrap">${n}${i === 'no' ? '❌' : i === 'satispay' ? '📱' : '✅'}</span>`).join(' ')}</td></tr>`).join('')}</table>` : '<div class="empty">Nessun numero venduto</div>'}
@@ -670,18 +682,24 @@ function apriLot(id) {
   $('lTit').textContent = l ? 'Modifica lotteria' : 'Nuova lotteria';
   $('lRuota').innerHTML = RUOTE.map(r => `<option ${l && l.ruota === r ? 'selected' : ''}>${r}</option>`).join('');
   $('lNome').value = l ? l.nome : ''; $('lData').value = l ? l.data : '';
-  $('lPrezzo').value = l ? l.prezzo || '' : ''; $('lPremio').value = l ? l.premio : '';
-  $('lVinc').value = l && l.vincente ? l.vincente : ''; $('lChiusa').checked = !!(l && l.stato === 'chiusa');
+  $('lPrezzo').value = l ? l.prezzo || '' : '';
+  const pr = l ? l.premi || [] : [];
+  $('lPremi').innerHTML = [0, 1, 2, 3, 4].map(i => `<div class="prow"><b>${i + 1}°</b><input class="d" placeholder="${i ? 'Premio ' + (i + 1) + ' (facoltativo)' : 'Es. cesto natalizio'}" value="${esc((pr[i] || {}).desc || '')}"><input class="e" type="number" inputmode="numeric" min="1" max="90" placeholder="estr." value="${(pr[i] || {}).vincente || ''}"></div>`).join('');
+  $('lChiusa').checked = !!(l && l.stato === 'chiusa');
   $('lExtra').style.display = l ? 'block' : 'none';
   $('ovL').classList.add('on');
 }
 async function salvaLot() {
   const b = { action: 'lotteria', id: S.lotEdit, nome: $('lNome').value.trim(), ruota: $('lRuota').value, data: $('lData').value,
-    prezzo: parseFloat(String($('lPrezzo').value).replace(',', '.')) || 0, premio: $('lPremio').value.trim(),
-    vincente: $('lVinc').value, stato: $('lChiusa').checked ? 'chiusa' : 'aperta' };
+    prezzo: parseFloat(String($('lPrezzo').value).replace(',', '.')) || 0,
+    premi: [...$('lPremi').querySelectorAll('.prow')].map(r => ({ desc: r.querySelector('.d').value.trim(), vincente: r.querySelector('.e').value.trim() }))
+      .filter((p, i, a) => a.slice(i).some(x => x.desc || x.vincente)),   // toglie le righe vuote in fondo
+    stato: $('lChiusa').checked ? 'chiusa' : 'aperta' };
   if (!b.nome) { toast('Dai un nome alla lotteria'); return; }
   if (!b.data) { toast('Inserisci la data di estrazione'); return; }
-  if (b.vincente !== '' && !(+b.vincente >= 1 && +b.vincente <= 90)) { toast('Il vincente va da 1 a 90'); return; }
+  const es = b.premi.map(p => p.vincente).filter(v => v !== '');
+  if (es.some(v => !(+v >= 1 && +v <= 90 && Number.isInteger(+v)))) { toast('Gli estratti vanno da 1 a 90'); return; }
+  if (new Set(es.map(Number)).size !== es.length) { toast('Lo stesso estratto compare due volte'); return; }
   try {
     const j = await post(b);
     S.lot = j.lotterie; LS.set('lotterie', S.lot); S.lotSel = j.id || b.id;
@@ -723,12 +741,15 @@ function liberaNum() { scriviNum(''); }
 function condividiLot() {
   const l = lotCur(); if (!l) return;
   const N = l.numeri || {}, s = statLot(l);
-  let t = `🎟️ ${l.nome}\nRuota di ${l.ruota} · estrazione ${dIt(l.data)}${l.premio ? '\nPremio: ' + l.premio : ''}\n\n`;
+  let t = `🎟️ ${l.nome}\nRuota di ${l.ruota} · estrazione ${dIt(l.data)}\n\n`;
   for (let n = 1; n <= 90; n++) if (N[n]) t += `${n} – ${qTxt(N[n].nome)}${N[n].inc === 'no' ? ' ❌' : N[n].inc === 'satispay' ? ' 📱' : ' ✅'}\n`;
   t += `\nVenduti ${s.venduti}/90 · da incassare ${s.no}`;
   const liberi = Array.from({ length: 90 }, (_, i) => i + 1).filter(n => !N[n]);
   if (liberi.length && liberi.length < 90) t += `\nLiberi: ${liberi.join(', ')}`;
-  if (l.vincente) t += `\n\n🏆 Estratto ${l.vincente}: ${N[l.vincente] ? N[l.vincente].nome : 'non venduto'}`;
+  if ((l.premi || []).length) {
+    t += '\n\n🏆 PREMI';
+    l.premi.forEach((pr, i) => { t += `\n${i + 1}° ${pr.desc || 'Premio ' + (i + 1)}: ` + (pr.vincente ? `estratto ${pr.vincente} → ${N[pr.vincente] ? qTxt(N[pr.vincente].nome) : 'non venduto'}` : 'da estrarre'); });
+  }
   (async () => {
     try { if (navigator.share) { await navigator.share({ text: t }); return; } } catch (e) { return; }
     try { await navigator.clipboard.writeText(t); toast('Copiato negli appunti'); } catch (e) { toast('Copia non riuscita'); }

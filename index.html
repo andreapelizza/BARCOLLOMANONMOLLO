@@ -91,6 +91,12 @@ label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
 .chips button.on.satispay{background:#4a2c8f;border-color:#7e57c2}
 .winbox{background:#3a3000;border:1px solid #ffd600;border-radius:12px;padding:12px;margin-top:10px;font-weight:700;color:#ffe57f}
 .back{background:none;padding:6px 0;color:var(--mut)}
+.gtabs{display:flex;gap:6px;margin-bottom:12px}
+.gtabs button{flex:1}.gtabs button.on{background:var(--red)}
+.grow{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:12px;padding:12px;margin-bottom:6px;cursor:pointer}
+.grow .nm{flex:1;font-weight:600}.grow.off{opacity:.45}.grow small{color:var(--mut)}
+.sw{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:15px}
+.sw input{width:22px;height:22px}
 </style>
 </head>
 <body>
@@ -138,6 +144,20 @@ label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
     <div id="lotDett" style="display:none"></div>
   </section>
 
+  <!-- GESTIONE -->
+  <section class="view" id="v-gest">
+    <button class="back" onclick="vai('set')">‹ Impostazioni</button>
+    <div id="gPin" class="card" style="display:none">
+      <h3>🔒 Gestione protetta</h3>
+      <label>PIN gestione</label>
+      <div class="row"><input id="gPinIn" type="password" inputmode="numeric" placeholder="PIN"><button class="p" onclick="entraGest()">Entra</button></div>
+    </div>
+    <div id="gBody" style="display:none">
+      <div class="gtabs"><button data-g="per" class="on">👥 Personale</button><button data-g="lis">☕ Listino</button><button data-g="pin">🔒 PIN</button></div>
+      <div id="gCont"></div>
+    </div>
+  </section>
+
   <!-- IMPOSTAZIONI -->
   <section class="view" id="v-set">
     <div class="card">
@@ -153,6 +173,7 @@ label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
         <button onclick="testConn()">Test</button>
       </div>
     </div>
+    <button class="p" style="width:100%;margin-bottom:12px;padding:16px" onclick="vai('gest')">🔧 Gestione personale e listino</button>
     <div class="card">
       <h3>Coda offline</h3>
       <div id="qInfo" class="sub"></div>
@@ -210,6 +231,38 @@ label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
     </div>
     <button class="ins" id="nmSalva" onclick="salvaNum()">✅ Inserisci</button>
     <button id="nmLibera" style="width:100%;margin-top:8px;display:none" onclick="liberaNum()">🗑 Libera numero</button>
+    <button style="width:100%;margin-top:8px" onclick="chiudi()">Annulla</button>
+  </div>
+</div>
+
+<!-- Sheet gestione persona -->
+<div class="ov" id="ovGP" onclick="if(event.target===this)chiudi()">
+  <div class="sheet">
+    <h2 id="gpTit">Persona</h2>
+    <label>Cognome Nome</label>
+    <input id="gpNome" placeholder="Es. Rossi Mario">
+    <div class="sub" id="gpAvv" style="margin-top:6px"></div>
+    <label>Qualifica</label>
+    <select id="gpQual"><option value="">Altro / esterno</option><option>CR</option><option>CSE</option><option>CS</option><option>VC</option><option>VE</option><option>VF</option><option>VV</option></select>
+    <label class="sw"><input type="checkbox" id="gpAtt">Attivo (compare al banco e in lotteria)</label>
+    <button class="ins" onclick="salvaGP()">✅ Salva</button>
+    <button style="width:100%;margin-top:8px" onclick="chiudi()">Annulla</button>
+  </div>
+</div>
+
+<!-- Sheet gestione voce listino -->
+<div class="ov" id="ovGV" onclick="if(event.target===this)chiudi()">
+  <div class="sheet">
+    <h2 id="gvTit">Voce</h2>
+    <div class="row">
+      <div style="width:80px"><label>Emoji</label><input id="gvEmo" maxlength="4" style="text-align:center;font-size:22px"></div>
+      <div style="flex:1"><label>Nome</label><input id="gvVoce" placeholder="Es. Caffè"></div>
+    </div>
+    <label>Prezzo (€)</label>
+    <input id="gvPrezzo" type="number" inputmode="decimal" step="0.05" min="0">
+    <div class="sub" style="margin-top:6px">Il nuovo prezzo vale da adesso: le consumazioni già segnate restano al prezzo di allora.</div>
+    <label class="sw"><input type="checkbox" id="gvAtt">Attiva (compare al banco)</label>
+    <button class="ins" onclick="salvaGV()">✅ Salva</button>
     <button style="width:100%;margin-top:8px" onclick="chiudi()">Annulla</button>
   </div>
 </div>
@@ -334,6 +387,7 @@ async function carica() {
   try {
     const j = await api({ action: 'turno', data: S.sess.data, turno: S.sess.turno });
     S.listino = j.listino; S.personale = j.personale; S.agg = j.agg; S.pag = j.pag; S.saldi = j.saldi || {};
+    S.pinAttivo = !!(j.config && j.config.pinAttivo);
     if (j.config && j.config.SogliaDebito > 0) { S.cfg.soglia = j.config.SogliaDebito; LS.set('cfg', S.cfg); }
     LS.set('listino', S.listino); LS.set('personale', S.personale);
     if (!S.queue.length) dot('ok');
@@ -424,6 +478,7 @@ function vai(v) {
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
   if (v === 'storico' && !$('rep').innerHTML) caricaReport();
   if (v === 'lot') caricaLotterie();
+  if (v === 'gest') apriGest();
   if (v === 'set') { $('sUrl').value = S.cfg.url; $('sBar').value = S.cfg.barista; $('sSoglia').value = soglia(); renderQ(); }
 }
 function chiudi() { document.querySelectorAll('.ov').forEach(o => o.classList.remove('on')); S.cur = null; S.bozza = {}; $('pAsk').classList.remove('on'); }
@@ -543,9 +598,15 @@ async function testConn() {
 }
 
 /* ---------- Lotteria ---------- */
+const VECCHIO = 'Lo script sul Google Sheet è una versione vecchia: incolla il nuovo Code.gs e fai Gestisci deployment → Nuova versione';
+function avvisoScript(msg) {
+  if (/azione sconosciuta/.test(msg)) msg = VECCHIO;
+  toast('⚠️ ' + msg);
+  if (msg === VECCHIO && $('lotList')) $('lotList').innerHTML = `<div class="card" style="border:1px solid var(--amb)"><b style="color:#ffe082">⚠️ Lotteria non disponibile</b><div class="sub" style="margin-top:6px">${esc(VECCHIO)}.</div></div>`;
+}
 const RUOTE = ['Bari', 'Cagliari', 'Firenze', 'Genova', 'Milano', 'Napoli', 'Palermo', 'Roma', 'Torino', 'Venezia', 'Nazionale'];
 const INC = { si: '✅ Sì', no: '❌ No', satispay: '📱 Satispay' };
-S.lot = LS.get('lotterie', []); S.lotSel = null; S.lotEdit = null; S.num = null; S.numInc = 'no';
+S.lot = LS.get('lotterie', []); if (!Array.isArray(S.lot)) S.lot = []; S.lotSel = null; S.lotEdit = null; S.num = null; S.numInc = 'no';
 const lotCur = () => S.lot.find(l => l.id === S.lotSel);
 const dIt = s => s ? s.split('-').reverse().join('/') : '—';
 function statLot(l) {
@@ -555,8 +616,11 @@ function statLot(l) {
 async function caricaLotterie() {
   renderLot();
   if (!S.cfg.url) return;
-  try { const j = await api({ action: 'lotterie' }); S.lot = j.lotterie; LS.set('lotterie', S.lot); renderLot(); }
-  catch (e) { toast('Lotterie: ' + e.message); }
+  try {
+    const j = await api({ action: 'lotterie' });
+    if (!Array.isArray(j.lotterie)) throw new Error(VECCHIO);
+    S.lot = j.lotterie; LS.set('lotterie', S.lot); renderLot();
+  } catch (e) { avvisoScript(e.message); }
 }
 function renderLot() {
   const l = lotCur();
@@ -622,7 +686,7 @@ async function salvaLot() {
     const j = await post(b);
     S.lot = j.lotterie; LS.set('lotterie', S.lot); S.lotSel = j.id || b.id;
     chiudi(); renderLot(); toast('Lotteria salvata ✓');
-  } catch (e) { toast('Non salvata: ' + e.message); }
+  } catch (e) { avvisoScript('Non salvata: ' + e.message); }
 }
 function apriNum(n) {
   const l = lotCur(); if (!l) return;
@@ -671,6 +735,84 @@ function condividiLot() {
   })();
 }
 $('nmInc').querySelectorAll('button').forEach(b => b.onclick = () => setInc(b.dataset.i));
+
+/* ---------- Gestione ---------- */
+S.g = null; S.gTab = 'per'; S.gEdit = null;
+const gPin = () => { try { return sessionStorage.getItem('barcollo_pin') || ''; } catch (e) { return ''; } };
+const setGPin = p => { try { sessionStorage.setItem('barcollo_pin', p); } catch (e) {} };
+async function apriGest() {
+  $('gBody').style.display = 'none'; $('gPin').style.display = 'none';
+  try {
+    const j = await post({ action: 'gestione', pin: gPin() });
+    S.g = j.gestione; $('gBody').style.display = 'block'; renderGest();
+  } catch (e) {
+    if (/PIN/.test(e.message)) { $('gPin').style.display = 'block'; $('gPinIn').value = ''; $('gPinIn').focus(); }
+    else toast('Gestione: ' + (/azione sconosciuta/.test(e.message) ? VECCHIO : e.message));
+  }
+}
+function entraGest() { setGPin($('gPinIn').value.trim()); apriGest(); }
+$('gPinIn').addEventListener('keydown', e => { if (e.key === 'Enter') entraGest(); });
+document.querySelectorAll('.gtabs button').forEach(b => b.onclick = () => {
+  S.gTab = b.dataset.g; document.querySelectorAll('.gtabs button').forEach(x => x.classList.toggle('on', x === b)); renderGest();
+});
+function renderGest() {
+  const G = S.g; if (!G) return;
+  if (S.gTab === 'per') {
+    const rk = q => { const i = QUALIFICHE.indexOf(q); return i < 0 ? 99 : i; };
+    const L = G.personale.slice().sort((a, b) => (b.attivo - a.attivo) || rk(a.qualifica) - rk(b.qualifica) || a.nome.localeCompare(b.nome));
+    $('gCont').innerHTML = `<button class="p" style="width:100%;margin-bottom:10px" onclick="apriGP()">＋ Nuova persona</button>` +
+      L.map((p, i) => `<div class="grow ${p.attivo ? '' : 'off'}" data-i="${G.personale.indexOf(p)}">${p.qualifica ? `<span class="q" style="font-size:11px;font-weight:800;background:#333;color:#ffb300;border-radius:4px;padding:2px 5px">${esc(p.qualifica)}</span>` : '<span style="width:30px"></span>'}<span class="nm">${esc(p.nome)}</span><small>${p.attivo ? '' : 'non attivo'}</small><span>›</span></div>`).join('') +
+      `<div class="sub" style="margin-top:8px">${L.filter(p => p.attivo).length} attivi su ${L.length}. Chi non è attivo sparisce dal banco ma il suo storico resta.</div>`;
+    $('gCont').querySelectorAll('.grow').forEach(r => r.onclick = () => apriGP(G.personale[+r.dataset.i]));
+  } else if (S.gTab === 'lis') {
+    $('gCont').innerHTML = `<button class="p" style="width:100%;margin-bottom:10px" onclick="apriGV()">＋ Nuova voce</button>` +
+      G.listino.map((v, i) => `<div class="grow ${v.attivo ? '' : 'off'}" data-i="${i}"><span style="font-size:24px">${esc(v.emoji)}</span><span class="nm">${esc(v.voce)}</span><b>${eur(v.prezzo)}</b><span>›</span></div>`).join('');
+    $('gCont').querySelectorAll('.grow').forEach(r => r.onclick = () => apriGV(G.listino[+r.dataset.i]));
+  } else {
+    $('gCont').innerHTML = `<div class="card"><h3>PIN gestione</h3>
+      <div class="sub">${S.pinAttivo ? 'Il PIN è attivo: serve per entrare qui.' : 'Nessun PIN: chiunque abbia l\'app può modificare personale e listino.'}</div>
+      <label>Nuovo PIN (4–8 cifre, vuoto = nessun PIN)</label>
+      <input id="gNewPin" type="password" inputmode="numeric" maxlength="8">
+      <button class="p" style="width:100%;margin-top:12px" onclick="salvaPin()">Salva PIN</button></div>`;
+  }
+}
+function apriGP(p) {
+  S.gEdit = p ? p.nome : '';
+  $('gpTit').textContent = p ? 'Modifica persona' : 'Nuova persona';
+  $('gpNome').value = p ? p.nome : ''; $('gpQual').value = p ? p.qualifica : ''; $('gpAtt').checked = p ? p.attivo : true;
+  $('gpAvv').textContent = p ? 'Se cambi il nome si aggiornano anche consumazioni, versamenti e numeri della lotteria.' : '';
+  $('ovGP').classList.add('on');
+}
+async function salvaGP() {
+  const nome = $('gpNome').value.trim().replace(/\s+/g, ' ');
+  if (!nome) { toast('Scrivi il nome'); return; }
+  try {
+    const j = await post({ action: 'salvaPersona', pin: gPin(), orig: S.gEdit, nome, qualifica: $('gpQual').value, attivo: $('gpAtt').checked });
+    S.g = j.gestione; chiudi(); renderGest(); toast('✅ ' + nome + ' salvato'); carica();
+  } catch (e) { toast('⚠️ ' + e.message); }
+}
+function apriGV(v) {
+  S.gEdit = v ? v.voce : '';
+  $('gvTit').textContent = v ? 'Modifica voce' : 'Nuova voce';
+  $('gvVoce').value = v ? v.voce : ''; $('gvEmo').value = v ? v.emoji : ''; $('gvPrezzo').value = v ? v.prezzo : ''; $('gvAtt').checked = v ? v.attivo : true;
+  $('ovGV').classList.add('on');
+}
+async function salvaGV() {
+  const voce = $('gvVoce').value.trim(), prezzo = String($('gvPrezzo').value).replace(',', '.');
+  if (!voce || prezzo === '' || !(+prezzo >= 0)) { toast('Nome e prezzo obbligatori'); return; }
+  try {
+    const j = await post({ action: 'salvaVoce', pin: gPin(), orig: S.gEdit, voce, emoji: $('gvEmo').value.trim() || '•', prezzo: +prezzo, attivo: $('gvAtt').checked });
+    S.g = j.gestione; chiudi(); renderGest(); toast('✅ ' + voce + ' salvata'); carica();
+  } catch (e) { toast('⚠️ ' + e.message); }
+}
+async function salvaPin() {
+  const nuovo = $('gNewPin').value.trim();
+  if (nuovo && !/^\d{4,8}$/.test(nuovo)) { toast('Il PIN deve avere da 4 a 8 cifre'); return; }
+  try {
+    await post({ action: 'pin', pin: gPin(), nuovo });
+    setGPin(nuovo); S.pinAttivo = !!nuovo; renderGest(); toast(nuovo ? '🔒 PIN impostato' : 'PIN rimosso');
+  } catch (e) { toast('⚠️ ' + e.message); }
+}
 
 /* ---------- Avvio ---------- */
 if (!S.cfg.url || S.cfg.url === 'demo') { S.cfg.url = URL_DEFAULT; LS.set('cfg', S.cfg); }

@@ -154,14 +154,6 @@ label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
       </div>
     </div>
     <div class="card">
-      <h3>🧪 Modalità demo</h3>
-      <div class="sub">Prova l'app senza Google Sheet: i dati restano solo in questo browser, con il personale del turno B.</div>
-      <div class="row">
-        <button class="p" style="flex:1" onclick="avviaDemo()">Avvia demo</button>
-        <button onclick="azzeraDemo()">Azzera demo</button>
-      </div>
-    </div>
-    <div class="card">
       <h3>Coda offline</h3>
       <div id="qInfo" class="sub"></div>
       <button onclick="flush(true)">Forza invio</button>
@@ -253,6 +245,8 @@ label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
     <h2>Aggiungi persona</h2>
     <label>Nome e cognome</label>
     <input id="nNome" placeholder="Es. Rossi Mario">
+    <label>Qualifica</label>
+    <select id="nQual"><option value="">Altro / esterno</option><option>CR</option><option>CSE</option><option>CS</option><option>VC</option><option>VE</option><option>VF</option><option>VV</option></select>
     <button class="p" style="width:100%;margin-top:16px" onclick="nuovaPersona()">Aggiungi</button>
   </div>
 </div>
@@ -267,8 +261,9 @@ const LS = {
 };
 const TURNO = 'B';
 const oggi = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
+const URL_DEFAULT = 'https://script.google.com/macros/s/AKfycbxKryHe7PjL4ugoBt_Yfk_xy0LPtdDA4LcEOB6jcYvKW61a1prf9lxYM0GOeOSHYwCzpg/exec';   // Web App Barcollo
 const S = {
-  cfg: Object.assign({ url: '', barista: '', soglia: 20 }, LS.get('cfg', {})),
+  cfg: Object.assign({ url: URL_DEFAULT, barista: '', soglia: 20 }, LS.get('cfg', {})),
   sess: { turno: TURNO, data: oggi() },  // sempre oggi
   listino: LS.get('listino', []),
   personale: LS.get('personale', []),
@@ -310,83 +305,17 @@ function saldoHtml(s) {
   return '<span class="zero">in pari</span>';
 }
 const qual = n => (S.personale.find(p => p.nome === n) || {}).qualifica || '';
+const QUALIFICHE = ['CR', 'CSE', 'CS', 'VC', 'VE', 'VF', 'VV'];          // ordine gerarchico, poi tutti gli altri (+)
+const rank = n => { const i = QUALIFICHE.indexOf(qual(n)); return i < 0 ? 99 : i; };
+const perGrado = (a, b) => rank(a) - rank(b) || a.localeCompare(b);
+const qTag = n => qual(n) ? `<span class="q">${esc(qual(n))}</span>` : '';
+const qTxt = n => (qual(n) ? qual(n) + ' ' : '') + n;
 const prezzo = v => (S.listino.find(l => l.voce === v) || {}).prezzo || 0;
 const emoji = v => (S.listino.find(l => l.voce === v) || {}).emoji || '•';
 function totNome(agg, n) { return Object.entries(agg[n] || {}).reduce((s, [v, q]) => s + q * prezzo(v), 0); }
 
 /* ---------- Rete ---------- */
-/* ---------- Demo locale: simula il backend Apps Script nel browser ---------- */
-const DEMO = {
-  seed() {
-    const nomi = [['Arfelli Stefano', 'CR'], ['Giardini Luca', 'CSE'], ['Vitali Stefano', 'CSE'], ['Vandi Claudio', 'CS'], ['Battistini Stefano', 'CS'], ['Ruffilli Massimiliano', 'CS'], ['Castagnoli Marco', 'VC'], ['Bertozzi Claudio', 'VC'], ['Dogana Marco', 'VC'], ['Pelizza Andrea', 'VE'], ['Giunchi Claudio', 'VE'], ['Olivucci Robert', 'VE'], ['De Lorenzi Enrico', 'VE'], ['Dicandia Michele', 'VE'], ['Montini Lorenzo', 'VE'], ['Castrogiovanni Andrea', 'VF'], ['Capacci Luca', 'VF']];
-    const ieri = (() => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return d.toISOString().slice(0, 7) + '-15'; })();   // saldi pregressi del mese scorso
-    const pag = [];
-    return {
-      listino: [['Caffè', '☕', .5], ['Cappuccino', '🥛', .8], ['Pasta', '🥐', 1], ['Piada', '🌯', 3], ['Aperitivo', '🍹', 2], ['Acqua/Bibita', '🥤', .5]]
-        .map(([voce, emoji, prezzo]) => ({ voce, emoji, prezzo })),
-      personale: nomi.map(([nome, qualifica]) => ({ nome, qualifica, turno: TURNO })),
-      config: { SogliaDebito: 20 }, mov: [], pag
-    };
-  },
-  db() { let d = LS.get('demo_db', null); if (!d) { d = this.seed(); this.save(d); } return d; },
-  save(d) { LS.set('demo_db', d); },
-  get(p) {
-    if (p.action === 'lotterie') return { ok: true, lotterie: this.db().lot || [] };
-    const d = this.db(), prz = v => (d.listino.find(l => l.voce === v) || {}).prezzo || 0;
-    const base = { ok: true, listino: d.listino, personale: d.personale, config: d.config };
-    if (p.action === 'turno') {
-      const agg = {}, pag = {}, saldi = {};
-      d.mov.forEach(m => {
-        saldi[m.nome] = (saldi[m.nome] || 0) - m.qta * m.prezzo;
-        if (m.data === p.data && m.turno === p.turno) { agg[m.nome] = agg[m.nome] || {}; agg[m.nome][m.voce] = (agg[m.nome][m.voce] || 0) + m.qta; }
-      });
-      d.pag.forEach(x => {
-        saldi[x.nome] = (saldi[x.nome] || 0) + x.importo;
-        if (x.data === p.data && x.turno === p.turno) pag[x.nome] = (pag[x.nome] || 0) + x.importo;
-      });
-      return Object.assign(base, { agg, pag, saldi });
-    }
-    if (p.action === 'report') {
-      const report = {}, g = n => (report[n] = report[n] || { voci: {}, dovuto: 0, pagato: 0 });
-      d.mov.filter(m => m.data.startsWith(p.mese)).forEach(m => { const o = g(m.nome); o.voci[m.voce] = (o.voci[m.voce] || 0) + m.qta; o.dovuto += m.qta * m.prezzo; });
-      d.pag.filter(x => x.data.startsWith(p.mese)).forEach(x => g(x.nome).pagato += x.importo);
-      return { ok: true, report };
-    }
-    return base;
-  },
-  post(b) {
-    const d = this.db(), prz = v => (d.listino.find(l => l.voce === v) || {}).prezzo || 0, out = { ok: true };
-    if (b.action === 'sync') {
-      const ids = new Set([...d.mov, ...d.pag].map(x => x.id));
-      b.items.forEach(it => { if (ids.has(it.id)) return; if (it.tipo === 'pag') d.pag.push(it); else d.mov.push(Object.assign({}, it, { prezzo: prz(it.voce) })); });
-      out.done = b.items.map(i => i.id);
-    } else if (b.action === 'persona') {
-      if (!d.personale.some(p => p.nome.toLowerCase() === b.nome.toLowerCase())) d.personale.push({ nome: b.nome, turno: b.turno });
-    } else if (b.action === 'config') { d.config[b.chiave] = b.valore; out.config = d.config; }
-    else if (b.action === 'lotteria') {
-      d.lot = d.lot || [];
-      const rec = { nome: b.nome, ruota: b.ruota, data: b.data, prezzo: Number(b.prezzo) || 0, premio: b.premio || '', vincente: b.vincente === '' || b.vincente == null ? null : Number(b.vincente), stato: b.stato === 'chiusa' ? 'chiusa' : 'aperta' };
-      if (b.id) Object.assign(d.lot.find(l => l.id === b.id), rec);
-      else { b.id = uid().slice(-8); d.lot.push(Object.assign({ id: b.id, numeri: {} }, rec)); }
-      out.id = b.id;
-    } else if (b.action === 'numero') {
-      const l = (d.lot || []).find(x => x.id === b.lid); if (!l) throw new Error('lotteria non trovata');
-      const att = (l.numeri[b.num] || {}).nome || '';
-      if (att && att !== (b.prev || '') && att !== b.nome) throw new Error('Il numero ' + b.num + ' è già di ' + att);
-      if (!b.nome) delete l.numeri[b.num]; else l.numeri[b.num] = { nome: b.nome, inc: b.inc };
-    }
-    if (b.action === 'lotteria' || b.action === 'numero') out.lotterie = d.lot;
-    this.save(d); return out;
-  }
-};
-function avviaDemo() {
-  S.cfg.url = 'demo'; S.cfg.barista = S.cfg.barista || 'Demo'; LS.set('cfg', S.cfg);
-  toast('🧪 Modalità demo attiva'); vai('banco'); carica();
-}
-function azzeraDemo() { LS.set('demo_db', null); S.queue = []; LS.set('queue', []); if (S.cfg.url === 'demo') carica(); toast('Demo azzerata'); }
-
 async function api(params) {
-  if (S.cfg.url === 'demo') return DEMO.get(params);
   if (!S.cfg.url) throw new Error('URL non configurato');
   const r = await fetch(S.cfg.url + '?' + new URLSearchParams(params));
   const j = await r.json();
@@ -394,7 +323,6 @@ async function api(params) {
   return j;
 }
 async function post(body) {
-  if (S.cfg.url === 'demo') return DEMO.post(body);
   if (!S.cfg.url) throw new Error('URL non configurato');
   const r = await fetch(S.cfg.url, { method: 'POST', body: JSON.stringify(body) }); // text/plain: niente preflight CORS
   const j = await r.json();
@@ -484,10 +412,10 @@ function incassa() {
 }
 async function nuovaPersona() {
   const n = $('nNome').value.trim(); if (!n) return;
-  const t = TURNO;
-  if (!S.personale.some(p => p.nome.toLowerCase() === n.toLowerCase())) S.personale.push({ nome: n, turno: t });
+  const t = TURNO, q = $('nQual').value;
+  if (!S.personale.some(p => p.nome.toLowerCase() === n.toLowerCase())) S.personale.push({ nome: n, turno: t, qualifica: q });
   chiudi(); render(); apriPersona(n);
-  try { await post({ action: 'persona', nome: n, turno: t }); } catch (e) { toast('Persona salvata solo in locale'); }
+  try { await post({ action: 'persona', nome: n, turno: t, qualifica: q }); } catch (e) { toast('Persona salvata solo in locale'); }
 }
 
 /* ---------- UI ---------- */
@@ -501,7 +429,7 @@ function vai(v) {
 function chiudi() { document.querySelectorAll('.ov').forEach(o => o.classList.remove('on')); S.cur = null; S.bozza = {}; $('pAsk').classList.remove('on'); }
 
 function render() {
-  $('tb').textContent = (S.cfg.url === 'demo' ? '🧪 ' : '') + S.sess ? 'Turno ' + S.sess.turno + ' · ' + S.sess.data.split('-').reverse().slice(0, 2).join('/') : 'Apri turno';
+  $('tb').textContent = S.sess ? 'Turno ' + S.sess.turno + ' · ' + S.sess.data.split('-').reverse().slice(0, 2).join('/') : 'Apri turno';
   renderBanco(); renderConto();
 }
 function renderQ() {
@@ -515,12 +443,12 @@ function renderBanco() {
   S.personale.forEach(p => nomi.set(p.nome, 1));
   Object.keys(agg).forEach(n => nomi.set(n, 1));     // chi ha consumato appare sempre
   const lista = [...nomi.keys()].filter(n => !f || n.toLowerCase().includes(f))
-    .sort((a, b) => (totNome(agg, b) > 0) - (totNome(agg, a) > 0) || a.localeCompare(b));
-  if (!S.cfg.url) { $('grid').innerHTML = '<div class="empty" style="grid-column:1/-1">Configura l\'URL nelle ⚙️ Impostazioni<br><br><button class="p" onclick="avviaDemo()">🧪 Oppure prova la demo</button></div>'; return; }
+    .sort(perGrado);
+  if (!S.cfg.url) { $('grid').innerHTML = '<div class="empty" style="grid-column:1/-1">Configura l\'URL nelle ⚙️ Impostazioni</div>'; return; }
   $('grid').innerHTML = lista.map(n => {
     const v = agg[n] || {}, t = totNome(agg, n);
     const c = Object.entries(v).filter(([, q]) => q > 0).map(([k, q]) => emoji(k) + '×' + q).join('  ');
-    return `<div class="pc ${t > 0 ? 'has' : ''} ${oltre(saldi[n]) ? 'alert' : ''}" data-n="${esc(n)}"><div class="n">${qual(n) ? `<span class="q">${esc(qual(n))}</span>` : ''}${esc(n)}</div>${t > 0 ? `<div class="t">${eur(t)}</div>` : ''}<div class="c">${c || '<span style="color:#666">—</span>'}</div><div class="s">${saldoHtml(saldi[n])}</div></div>`;
+    return `<div class="pc ${t > 0 ? 'has' : ''} ${oltre(saldi[n]) ? 'alert' : ''}" data-n="${esc(n)}"><div class="n">${qTag(n)}${esc(n)}</div>${t > 0 ? `<div class="t">${eur(t)}</div>` : ''}<div class="c">${c || '<span style="color:#666">—</span>'}</div><div class="s">${saldoHtml(saldi[n])}</div></div>`;
   }).join('') + '<div class="pc add" onclick="$(\'nNome\').value=$(\'cerca\').value;$(\'ovN\').classList.add(\'on\');$(\'nNome\').focus()">＋ Aggiungi</div>';
   $('grid').querySelectorAll('.pc[data-n]').forEach(e => e.onclick = () => apriPersona(e.dataset.n));
 }
@@ -530,7 +458,7 @@ function apriPersona(n) {
 function renderPersona() {
   if (!S.cur) return;
   const { agg, saldi } = stato(), v = agg[S.cur] || {}, t = totNome(agg, S.cur), sd = r2(saldi[S.cur] || 0);
-  $('pNome').textContent = S.cur;
+  $('pNome').innerHTML = qTag(S.cur) + esc(S.cur);
   $('pSub').innerHTML = (oltre(sd) ? `<div class="warn">⚠️ Debito oltre ${eur(soglia())}: chiedi un versamento</div>` : '') + 'Conto: ' + saldoHtml(sd);
   $('pVoci').innerHTML = S.listino.map(l => {
     const b = S.bozza[l.voce] || 0, q = (v[l.voce] || 0) + b;
@@ -552,7 +480,7 @@ function renderConto() {
   Object.keys(agg).forEach(n => O += totNome(agg, n));
   const rows = nomi.map(n => {
     const s = r2(saldi[n]); if (s < 0) D -= s; else C += s;
-    return `<tr data-n="${esc(n)}" class="${oltre(s) ? 'alert' : ''}"><td>${esc(n)}</td><td class="n">${saldoHtml(s)}</td></tr>`;
+    return `<tr data-n="${esc(n)}" class="${oltre(s) ? 'alert' : ''}"><td>${qTag(n)}${esc(n)}</td><td class="n">${saldoHtml(s)}</td></tr>`;
   }).join('');
   $('contoTab').innerHTML = nomi.length ? `<table><tr><th>Nome</th><th class="n">Saldo</th></tr>${rows}</table>` : '<div class="empty">Tutti in pari 🎉</div>';
   $('contoTab').querySelectorAll('tr[data-n]').forEach(r => r.onclick = () => apriPersona(r.dataset.n));
@@ -564,7 +492,7 @@ function riepilogoTesto() {
   let s = `🍻 BARCOLLO — Turno ${S.sess.turno} · situazione al ${S.sess.data.split('-').reverse().join('/')}\n\n`;
   if (!deb.length) return s + 'Tutti in pari 🎉';
   let D = 0;
-  deb.forEach(n => { D -= saldi[n]; s += `• ${n}: ${eur(-saldi[n])}${oltre(saldi[n]) ? ' ⚠️' : ''}\n`; });
+  deb.forEach(n => { D -= saldi[n]; s += `• ${qTxt(n)}: ${eur(-saldi[n])}${oltre(saldi[n]) ? ' ⚠️' : ''}\n`; });
   return s + `\nTotale da versare: ${eur(D)}`;
 }
 async function condividi() {
@@ -587,8 +515,8 @@ async function caricaReport() {
     $('rep').innerHTML =
       `<div class="card"><h3>Mese</h3><div class="row" style="justify-content:space-between"><div><div class="sub" style="margin:0">Consumato</div><div class="big">${eur(T)}</div></div><div><div class="sub" style="margin:0">Versato</div><div class="big" style="color:var(--ok)">${eur(P)}</div></div></div>
        <div class="sub" style="margin-top:10px">${Object.entries(tv).map(([v, q]) => emoji(v) + ' ' + q).join(' · ')}</div></div>` +
-      (caff.length ? `<div class="card"><h3>☕ Classifica caffeina</h3>${caff.map(([n, q], i) => `<div class="pod"><span style="width:28px">${med[i]}</span><span style="flex:1">${esc(n)}</span><div class="bar" style="width:${Math.max(8, q / mx * 90)}px"></div><b style="width:30px;text-align:right">${q}</b></div>`).join('')}</div>` : '') +
-      `<div class="card"><h3>Per persona</h3><table><tr><th>Nome</th><th class="n">Consumato</th><th class="n">Versato</th></tr>${nomi.sort().map(n => { const r = report[n]; return `<tr><td>${esc(n)}</td><td class="n">${eur(r.dovuto)}</td><td class="n">${eur(r.pagato)}</td></tr>`; }).join('')}</table></div>`;
+      (caff.length ? `<div class="card"><h3>☕ Classifica caffeina</h3>${caff.map(([n, q], i) => `<div class="pod"><span style="width:28px">${med[i]}</span><span style="flex:1">${qTag(n)}${esc(n)}</span><div class="bar" style="width:${Math.max(8, q / mx * 90)}px"></div><b style="width:30px;text-align:right">${q}</b></div>`).join('')}</div>` : '') +
+      `<div class="card"><h3>Per persona</h3><table><tr><th>Nome</th><th class="n">Consumato</th><th class="n">Versato</th></tr>${nomi.sort(perGrado).map(n => { const r = report[n]; return `<tr><td>${qTag(n)}${esc(n)}</td><td class="n">${eur(r.dovuto)}</td><td class="n">${eur(r.pagato)}</td></tr>`; }).join('')}</table></div>`;
   } catch (e) { $('rep').innerHTML = `<div class="empty">Errore: ${esc(e.message)}</div>`; }
 }
 
@@ -666,8 +594,8 @@ function renderLotDett(l) {
     <div class="leg"><span><i style="background:var(--card2)"></i>Libero</span><span><i style="background:#1b5e20"></i>Incassato</span><span><i style="background:#4a2c8f"></i>Satispay</span><span><i style="background:#8e1b1b"></i>Non pagato</span></div>
     <div class="lgrid" id="lgrid">${Array.from({ length: 90 }, (_, i) => i + 1).map(n => `<div class="ln ${N[n] ? N[n].inc : ''} ${l.vincente === n ? 'win' : ''}" data-n="${n}" title="${N[n] ? esc(N[n].nome) : 'libero'}">${n}</div>`).join('')}</div>
     <div class="card" style="margin-top:12px"><h3>Per persona</h3>
-      ${Object.keys(perNome).length ? `<table><tr><th>Nome</th><th>Numeri</th></tr>${Object.keys(perNome).sort().map(nm =>
-        `<tr><td>${esc(nm)}</td><td>${perNome[nm].sort((a, b) => a[0] - b[0]).map(([n, i]) => `<span style="white-space:nowrap">${n}${i === 'no' ? '❌' : i === 'satispay' ? '📱' : '✅'}</span>`).join(' ')}</td></tr>`).join('')}</table>` : '<div class="empty">Nessun numero venduto</div>'}
+      ${Object.keys(perNome).length ? `<table><tr><th>Nome</th><th>Numeri</th></tr>${Object.keys(perNome).sort(perGrado).map(nm =>
+        `<tr><td>${qTag(nm)}${esc(nm)}</td><td>${perNome[nm].sort((a, b) => a[0] - b[0]).map(([n, i]) => `<span style="white-space:nowrap">${n}${i === 'no' ? '❌' : i === 'satispay' ? '📱' : '✅'}</span>`).join(' ')}</td></tr>`).join('')}</table>` : '<div class="empty">Nessun numero venduto</div>'}
     </div>
     <button class="p" style="width:100%" onclick="condividiLot()">📤 Condividi lista numeri</button>`;
   $('lgrid').querySelectorAll('.ln').forEach(c => c.onclick = () => apriNum(+c.dataset.n));
@@ -703,7 +631,7 @@ function apriNum(n) {
   $('nmTit').textContent = 'Numero ' + n;
   $('nmSub').textContent = x ? 'Assegnato a ' + x.nome : 'Libero';
   $('nmNome').value = x ? x.nome : '';
-  $('dlNomi').innerHTML = S.personale.map(p => `<option value="${esc(p.nome)}">`).join('');
+  $('dlNomi').innerHTML = S.personale.map(p => p.nome).sort(perGrado).map(n => `<option value="${esc(n)}">${esc(qual(n))}</option>`).join('');
   $('nmLibera').style.display = x ? 'block' : 'none';
   $('nmSalva').textContent = x ? '✅ Aggiorna' : '✅ Inserisci';
   setInc(S.numInc);
@@ -732,7 +660,7 @@ function condividiLot() {
   const l = lotCur(); if (!l) return;
   const N = l.numeri || {}, s = statLot(l);
   let t = `🎟️ ${l.nome}\nRuota di ${l.ruota} · estrazione ${dIt(l.data)}${l.premio ? '\nPremio: ' + l.premio : ''}\n\n`;
-  for (let n = 1; n <= 90; n++) if (N[n]) t += `${n} – ${N[n].nome}${N[n].inc === 'no' ? ' ❌' : N[n].inc === 'satispay' ? ' 📱' : ' ✅'}\n`;
+  for (let n = 1; n <= 90; n++) if (N[n]) t += `${n} – ${qTxt(N[n].nome)}${N[n].inc === 'no' ? ' ❌' : N[n].inc === 'satispay' ? ' 📱' : ' ✅'}\n`;
   t += `\nVenduti ${s.venduti}/90 · da incassare ${s.no}`;
   const liberi = Array.from({ length: 90 }, (_, i) => i + 1).filter(n => !N[n]);
   if (liberi.length && liberi.length < 90) t += `\nLiberi: ${liberi.join(', ')}`;
@@ -745,6 +673,8 @@ function condividiLot() {
 $('nmInc').querySelectorAll('button').forEach(b => b.onclick = () => setInc(b.dataset.i));
 
 /* ---------- Avvio ---------- */
+if (!S.cfg.url || S.cfg.url === 'demo') { S.cfg.url = URL_DEFAULT; LS.set('cfg', S.cfg); }
+try { localStorage.removeItem('barcollo_demo_db'); } catch (e) {}
 render(); renderQ();
 if (!S.cfg.url) vai('set');
 else { carica(); flush(); }

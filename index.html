@@ -319,7 +319,7 @@ tr.pers{cursor:pointer}
     <input id="gpNome" placeholder="Es. Rossi Mario">
     <div class="sub" id="gpAvv" style="margin-top:6px"></div>
     <label>Qualifica</label>
-    <select id="gpQual"><option value="">Altro / esterno</option><option>CR</option><option>CSE</option><option>CS</option><option>VC</option><option>VE</option><option>VF</option><option>VV</option></select>
+    <select id="gpQual"><option value="">Altro / esterno</option><option>CR</option><option>CSE</option><option>CS</option><option>VC</option><option>VE</option><option>VF</option><option>VV</option><option value="PENS">Pensionato</option></select>
     <label>Sede di servizio</label>
     <select id="gpSede"></select>
     <label class="sw"><input type="checkbox" id="gpAtt">Attivo (compare al banco e in lotteria)</label>
@@ -383,7 +383,7 @@ tr.pers{cursor:pointer}
     <label>Nome e cognome</label>
     <input id="nNome" placeholder="Es. Rossi Mario">
     <label>Qualifica</label>
-    <select id="nQual"><option value="">Altro / esterno</option><option>CR</option><option>CSE</option><option>CS</option><option>VC</option><option>VE</option><option>VF</option><option>VV</option></select>
+    <select id="nQual"><option value="">Altro / esterno</option><option>CR</option><option>CSE</option><option>CS</option><option>VC</option><option>VE</option><option>VF</option><option>VV</option><option value="PENS">Pensionato</option></select>
     <label>Sede di servizio</label>
     <select id="nSede"></select>
     <button class="p" style="width:100%;margin-top:16px" onclick="nuovaPersona()">Aggiungi</button>
@@ -469,7 +469,7 @@ function opzSedi(sel, vuoto) {
   const extra = sel && !TUTTE_SEDI.includes(sel) ? `<option selected>${esc(sel)}</option>` : '';       // sede scritta a mano sul foglio
   return `<option value="">${vuoto}</option>${extra}` + Object.entries(SEDI).map(([g, L]) => `<optgroup label="${g}">${L.map(x => `<option ${x === sel ? 'selected' : ''}>${esc(x)}</option>`).join('')}</optgroup>`).join('');
 }
-const QUALIFICHE = ['CR', 'CSE', 'CS', 'VC', 'VE', 'VF', 'VV'];          // ordine gerarchico, poi tutti gli altri (+)
+const QUALIFICHE = ['CR', 'CSE', 'CS', 'VC', 'VE', 'VF', 'VV', 'PENS'];          // ordine gerarchico, poi tutti gli altri (+)
 const rank = n => { const i = QUALIFICHE.indexOf(qual(n)); return i < 0 ? 99 : i; };
 const perGrado = (a, b) => rank(a) - rank(b) || a.localeCompare(b);
 const qTag = n => qual(n) ? `<span class="q">${esc(qual(n))}</span>` : '';

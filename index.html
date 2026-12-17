@@ -123,6 +123,7 @@ tr.pers{cursor:pointer}
 .chips button.on.si{background:#1b5e20;border-color:#43a047}
 .chips button.on.no{background:#8e1b1b;border-color:#e53935}
 .chips button.on.satispay{background:#4a2c8f;border-color:#7e57c2}
+.chips button.on.mantieni{background:#37474f;border-color:#90a4ae}
 .chips button.on.conto{background:#a35a00;border-color:#ffb300}
 .winbox{background:#3a3000;border:1px solid #ffd600;border-radius:12px;padding:12px;margin-top:10px;font-weight:700;color:#ffe57f}
 .back{background:none;padding:6px 0;color:var(--mut)}
@@ -276,6 +277,7 @@ tr.pers{cursor:pointer}
       <button data-i="no" class="no">❌ No</button>
       <button data-i="satispay" class="satispay">📱 Satispay</button>
       <button data-i="conto" class="conto">👛 Borsellino</button>
+      <button data-i="mantieni" class="mantieni" id="nmMant" style="grid-column:1/-1">↔️ Lascia i pagamenti come sono</button>
     </div>
     <div id="nmDaBox" style="display:none">
       <label>Addebita a (solo se paga un'altra persona)</label>
@@ -316,6 +318,12 @@ tr.pers{cursor:pointer}
     <select id="gpQual"><option value="">Altro / esterno</option><option>CR</option><option>CSE</option><option>CS</option><option>VC</option><option>VE</option><option>VF</option><option>VV</option></select>
     <label class="sw"><input type="checkbox" id="gpAtt">Attivo (compare al banco e in lotteria)</label>
     <button class="ins" onclick="salvaGP()">✅ Salva</button>
+    <div id="gpUni" style="margin-top:16px;border-top:1px solid #333;padding-top:8px">
+      <label>È la stessa persona di… (unisce i due nominativi)</label>
+      <select id="gpA" onchange="anteprimaUni()"></select>
+      <div id="gpUniTxt" class="sub" style="margin:8px 0"></div>
+      <button id="gpUniBt" style="width:100%;display:none" onclick="unisci()"></button>
+    </div>
     <button style="width:100%;margin-top:8px" onclick="chiudi()">Annulla</button>
   </div>
 </div>
@@ -690,8 +698,11 @@ function avvisoScript(msg) {
   if (msg === VECCHIO && $('lotList')) $('lotList').innerHTML = `<div class="card" style="border:1px solid var(--amb)"><b style="color:#ffe082">⚠️ Lotteria non disponibile</b><div class="sub" style="margin-top:6px">${esc(VECCHIO)}.</div></div>`;
 }
 const RUOTE = ['Bari', 'Cagliari', 'Firenze', 'Genova', 'Milano', 'Napoli', 'Palermo', 'Roma', 'Torino', 'Venezia', 'Nazionale'];
-const INC = { si: '✅ Sì', no: '❌ No', satispay: '📱 Satispay', conto: '👛 Borsellino' };
+const INC = { si: '✅ Sì', no: '❌ No', satispay: '📱 Satispay', conto: '👛 Borsellino', mantieni: 'pagamenti invariati' };
 const icInc = i => i === 'no' ? '❌' : i === 'satispay' ? '📱' : i === 'conto' ? '👛' : '✅';
+const METODI = { si: '✅ Contanti', satispay: '📱 Satispay', conto: '👛 Borsellino', no: '❌ Da pagare' };
+const perMetodo = (nn, prezzo) => Object.keys(METODI).map(k => [k, nn.filter(x => x[1] === k).map(x => x[0]).sort((a, b) => a - b)]).filter(x => x[1].length)
+  .map(([k, a]) => `<div><small style="color:var(--mut)">${METODI[k]}${prezzo ? ' · ' + eur(a.length * prezzo) : ''}</small><br>${a.join(', ')}</div>`).join('');
 S.bor = LS.get('borsellino', null);
 S.lot = LS.get('lotterie', []); if (!Array.isArray(S.lot)) S.lot = []; S.lotSel = null; S.lotEdit = null; S.num = null; S.numInc = 'no';
 const cognome = s => { const w = String(s).trim().split(/\s+/); return w.length > 1 ? w.slice(0, -1).join(' ') : w[0]; };   // "De Lorenzi Enrico" → "De Lorenzi"
@@ -828,7 +839,7 @@ function renderLotDett(l) {
     </div>
     <div class="C card"><h3>Per persona <small style="text-transform:none;letter-spacing:0">· tocca per selezionare i suoi numeri</small></h3>
       ${Object.keys(perNome).length ? `<table><tr><th>Nome</th><th>Numeri</th></tr>${Object.keys(perNome).sort(perGrado).map(nm =>
-        `<tr class="pers" data-nm="${esc(nm)}"><td>${qTag(nm)}${esc(nm)}</td><td>${perNome[nm].sort((a, b) => a[0] - b[0]).map(([n, i]) => `<span style="white-space:nowrap">${n}${icInc(i)}</span>`).join(' ')}</td></tr>`).join('')}</table>` : '<div class="empty">Nessun numero venduto</div>'}
+        `<tr class="pers" data-nm="${esc(nm)}"><td>${qTag(nm)}${esc(nm)}</td><td>${perMetodo(perNome[nm], p)}</td></tr>`).join('')}</table>` : '<div class="empty">Nessun numero venduto</div>'}
     </div>
     </div>`;
   $('lgrid').querySelectorAll('.ln').forEach(c => c.onclick = () => selToggle(+c.dataset.n));
@@ -917,7 +928,9 @@ function apriSel() {
   $('nmRecenti').querySelectorAll('button').forEach(b => b.onclick = () => { $('nmNome').value = b.dataset.n; });
   $('nmLibera').style.display = occ.length ? 'block' : 'none';
   $('nmLibera').textContent = occ.length > 1 ? `🗑 Libera ${occ.length} numeri` : '🗑 Libera numero';
-  setInc(incs.length === 1 && occ.length === nums.length ? incs[0] : S.lastInc);
+  const tutti = occ.length === nums.length;
+  $('nmMant').style.display = tutti ? 'block' : 'none';
+  setInc(tutti ? (incs.length === 1 ? incs[0] : 'mantieni') : S.lastInc);
   aggTasto();
   $('ovNum').classList.add('on');
   if (!$('nmNome').value) setTimeout(() => $('nmNome').focus(), 120);
@@ -936,7 +949,7 @@ async function scriviNumeri(nome) {
   try {
     const j = await post({ action: 'numeri', lid: l.id, items, nome, inc: S.numInc, da: S.numInc === 'conto' ? $('nmDa').value.trim().replace(/\s+/g, ' ') : '', barista: S.cfg.barista });
     S.lot = j.lotterie; LS.set('lotterie', S.lot);
-    if (nome) { S.recenti = [nome, ...S.recenti.filter(x => x !== nome)].slice(0, 8); LS.set('recenti', S.recenti); S.lastInc = S.numInc; LS.set('lastInc', S.lastInc); }
+    if (nome) { S.recenti = [nome, ...S.recenti.filter(x => x !== nome)].slice(0, 8); LS.set('recenti', S.recenti); if (S.numInc !== 'mantieni') { S.lastInc = S.numInc; LS.set('lastInc', S.lastInc); } }
     chiudi(); selPulisci(); renderLot();
     const f = j.fatti || [], c = j.conflitti || [];
     let msg = nome ? `✅ ${f.length} numer${f.length === 1 ? 'o' : 'i'} → ${nome} (${INC[S.numInc]})` : `${f.length} numer${f.length === 1 ? 'o liberato' : 'i liberati'}`;
@@ -1004,7 +1017,7 @@ async function apriGest() {
   $('gBody').style.display = 'none'; $('gPin').style.display = 'none';
   try {
     const j = await post({ action: 'gestione', pin: gPin() });
-    S.g = j.gestione; $('gBody').style.display = 'block'; renderGest();
+    S.g = j.gestione; $('gBody').style.display = 'block'; renderGest(); caricaLotterie();
   } catch (e) {
     if (/PIN/.test(e.message)) { $('gPin').style.display = 'block'; $('gPinIn').value = ''; $('gPinIn').focus(); }
     else toast('Gestione: ' + (/azione sconosciuta/.test(e.message) ? VECCHIO : e.message));
@@ -1041,11 +1054,38 @@ function apriGP(p) {
   $('gpTit').textContent = p ? 'Modifica persona' : 'Nuova persona';
   $('gpNome').value = p ? p.nome : ''; $('gpQual').value = p ? p.qualifica : ''; $('gpAtt').checked = p ? p.attivo : true;
   $('gpAvv').textContent = p ? 'Se cambi il nome si aggiornano anche consumazioni, versamenti e numeri della lotteria.' : '';
+  $('gpUni').style.display = p ? 'block' : 'none';
+  $('gpA').innerHTML = '<option value="">Scegli la persona da tenere</option>' + S.g.personale.filter(x => !p || x.nome !== p.nome).map(x => x.nome).sort((a, b) => a.localeCompare(b)).map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+  anteprimaUni();
   $('ovGP').classList.add('on');
+}
+function anteprimaUni() {
+  const da = S.gEdit, a = $('gpA').value; S.uniConf = false;
+  $('gpUniBt').style.display = a ? 'block' : 'none'; $('gpUniBt').style.background = '';
+  $('gpUniBt').textContent = `🔗 Unisci a ${a}`;
+  if (!a) { $('gpUniTxt').textContent = 'Ogni numero della lotteria resta pagato com\'è adesso.'; return; }
+  const righe = S.lot.map(l => {
+    const nn = Object.entries(l.numeri || {}).filter(([, x]) => x.nome === da).map(([n, x]) => [+n, x.inc]);
+    return nn.length ? `<b>${esc(l.nome)}</b><br>${perMetodo(nn, l.prezzo)}` : '';
+  }).filter(Boolean).join('<br>');
+  $('gpUniTxt').innerHTML = `Passano a <b>${esc(a)}</b>:<br>${righe || 'nessun numero della lotteria'}<br>più consumazioni, versamenti e borsellino. Poi "${esc(da)}" sparisce dal personale.`;
+}
+async function unisci() {
+  const da = S.gEdit, a = $('gpA').value; if (!da || !a) return;
+  if (!S.uniConf) { S.uniConf = true; $('gpUniBt').style.background = 'var(--red)'; $('gpUniBt').textContent = `⚠️ Tocca ancora: "${da}" diventa "${a}", non si può annullare`; return; }
+  $('gpUniBt').disabled = true;
+  try {
+    const j = await post({ action: 'unisciPersone', pin: gPin(), da, a });
+    S.g = j.gestione; S.lot = j.lotterie; LS.set('lotterie', S.lot);
+    chiudi(); renderGest(); toast(`🔗 ${da} unito a ${a}`); carica();
+  } catch (e) { anteprimaUni(); toast('⚠️ ' + (/azione sconosciuta/.test(e.message) ? VECCHIO : e.message)); }
+  finally { $('gpUniBt').disabled = false; }
 }
 async function salvaGP() {
   const nome = $('gpNome').value.trim().replace(/\s+/g, ' ');
   if (!nome) { toast('Scrivi il nome'); return; }
+  const doppio = S.gEdit && S.g.personale.find(x => x.nome !== S.gEdit && x.nome.toLowerCase() === nome.toLowerCase());
+  if (doppio) { $('gpNome').value = S.gEdit; $('gpA').value = doppio.nome; anteprimaUni(); $('gpUniBt').scrollIntoView({ block: 'center' }); toast(`${doppio.nome} c'è già: puoi unirli qui sotto`); return; }
   try {
     const j = await post({ action: 'salvaPersona', pin: gPin(), orig: S.gEdit, nome, qualifica: $('gpQual').value, attivo: $('gpAtt').checked });
     S.g = j.gestione; chiudi(); renderGest(); toast('✅ ' + nome + ' salvato'); carica();

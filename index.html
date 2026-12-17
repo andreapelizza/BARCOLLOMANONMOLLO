@@ -111,18 +111,19 @@ tr.pers{cursor:pointer}
 #fsGrid .ln .rk{font-size:clamp(10px,.9vw,15px);top:3px;right:4px}
 #fsLot .fx{margin-left:auto}
 .ln{aspect-ratio:1;border-radius:7px;background:var(--card2);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;cursor:pointer;user-select:none;border:2px solid transparent}
-.ln.si{background:#1b5e20}.ln.no{background:#8e1b1b}.ln.satispay{background:#4a2c8f}
+.ln.si{background:#1b5e20}.ln.no{background:#8e1b1b}.ln.satispay{background:#4a2c8f}.ln.conto{background:#a35a00}
 .ln.win{border-color:#ffd600;box-shadow:0 0 0 2px #ffd600 inset}
 .lcard{background:var(--card);border-radius:var(--r);padding:14px;margin-bottom:10px;cursor:pointer;border:1px solid #2c2c2c}
 .lcard h4{margin:0 0 4px;font-size:17px}
 .lcard.chiusa{opacity:.6}
 .leg{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--mut);margin-top:8px}
 .leg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px;vertical-align:-2px}
-.chips{display:flex;gap:8px}
+.chips{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .chips button{flex:1;padding:14px 6px;border:2px solid #444}
 .chips button.on.si{background:#1b5e20;border-color:#43a047}
 .chips button.on.no{background:#8e1b1b;border-color:#e53935}
 .chips button.on.satispay{background:#4a2c8f;border-color:#7e57c2}
+.chips button.on.conto{background:#a35a00;border-color:#ffb300}
 .winbox{background:#3a3000;border:1px solid #ffd600;border-radius:12px;padding:12px;margin-top:10px;font-weight:700;color:#ffe57f}
 .back{background:none;padding:6px 0;color:var(--mut)}
 .prow{display:flex;gap:6px;align-items:center;margin-bottom:6px}
@@ -274,10 +275,33 @@ tr.pers{cursor:pointer}
       <button data-i="si" class="si">✅ Sì</button>
       <button data-i="no" class="no">❌ No</button>
       <button data-i="satispay" class="satispay">📱 Satispay</button>
+      <button data-i="conto" class="conto">👛 Borsellino</button>
+    </div>
+    <div id="nmDaBox" style="display:none">
+      <label>Addebita a (solo se paga un'altra persona)</label>
+      <input id="nmDa" list="dlNomi" placeholder="Vuoto = stesso nominativo" autocomplete="off">
     </div>
     <button class="ins" id="nmSalva" onclick="salvaNum()">✅ Inserisci</button>
     <button id="nmLibera" style="width:100%;margin-top:8px;display:none" onclick="liberaNum()">🗑 Libera</button>
     <button style="width:100%;margin-top:8px" onclick="chiudi()">Annulla</button>
+  </div>
+</div>
+
+<!-- Sheet borsellino lotterie -->
+<div class="ov" id="ovB" onclick="if(event.target===this)chiudi()">
+  <div class="sheet">
+    <h2 id="bNome"></h2>
+    <div class="sub">Borsellino lotterie, separato dal conto del bar</div>
+    <div class="tot"><span>Saldo lotterie</span><span id="bSaldo"></span></div>
+    <div id="bDett"></div>
+    <label>Versamento</label>
+    <input id="bImp" type="number" inputmode="decimal" step="0.5" min="0" placeholder="€">
+    <div class="row" style="margin-top:8px">
+      <button class="g bv" style="flex:1" onclick="versaBor(1,'contanti')">Versa contanti</button>
+      <button class="bv" style="flex:1;background:#4a2c8f" onclick="versaBor(1,'satispay')">Versa Satispay</button>
+    </div>
+    <button class="bv" style="width:100%;margin-top:8px" onclick="versaBor(-1,'reso')">Rendi o correggi (toglie dal saldo)</button>
+    <button style="width:100%;margin-top:8px" onclick="chiudi()">Chiudi</button>
   </div>
 </div>
 
@@ -372,7 +396,8 @@ const LS = {
 };
 const TURNO = 'B';
 const oggi = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
-const URL_DEFAULT = 'https://script.google.com/macros/s/AKfycbxKryHe7PjL4ugoBt_Yfk_xy0LPtdDA4LcEOB6jcYvKW61a1prf9lxYM0GOeOSHYwCzpg/exec';   // Web App Barcollo
+const URL_DEFAULT = 'https://script.google.com/macros/s/AKfycbz1pL4CzIwhwWY_FP0eJbDvGFheh7VNUdi-il6K1zxB_BMDcOBE3TUpMMWfUT7MRHVWog/exec';   // Web App del foglio BARcollo
+const URL_VECCHIO = 'https://script.google.com/macros/s/AKfycbxKryHe7PjL4ugoBt_Yfk_xy0LPtdDA4LcEOB6jcYvKW61a1prf9lxYM0GOeOSHYwCzpg/exec';   // primo foglio di prova: i telefoni passano da soli a quello nuovo
 const S = {
   cfg: Object.assign({ url: URL_DEFAULT, barista: '', soglia: 20 }, LS.get('cfg', {})),
   sess: { turno: TURNO, data: oggi() },  // sempre oggi
@@ -431,14 +456,15 @@ async function api(params) {
   const r = await fetch(S.cfg.url + '?' + new URLSearchParams(params));
   const j = await r.json();
   if (!j.ok) throw new Error(j.error || 'errore');
-  return j;
+  return prendiBor(j);
 }
+function prendiBor(j) { if (j.lotterie) { S.bor = j.borsellino || null; LS.set('borsellino', S.bor); } return j; }   // null = Code.gs vecchio
 async function post(body) {
   if (!S.cfg.url) throw new Error('URL non configurato');
   const r = await fetch(S.cfg.url, { method: 'POST', body: JSON.stringify(body) }); // text/plain: niente preflight CORS
   const j = await r.json();
   if (!j.ok) throw new Error(j.error || 'errore');
-  return j;
+  return prendiBor(j);
 }
 async function carica() {
   if (!S.sess || !S.cfg.url) return;
@@ -664,36 +690,99 @@ function avvisoScript(msg) {
   if (msg === VECCHIO && $('lotList')) $('lotList').innerHTML = `<div class="card" style="border:1px solid var(--amb)"><b style="color:#ffe082">⚠️ Lotteria non disponibile</b><div class="sub" style="margin-top:6px">${esc(VECCHIO)}.</div></div>`;
 }
 const RUOTE = ['Bari', 'Cagliari', 'Firenze', 'Genova', 'Milano', 'Napoli', 'Palermo', 'Roma', 'Torino', 'Venezia', 'Nazionale'];
-const INC = { si: '✅ Sì', no: '❌ No', satispay: '📱 Satispay' };
+const INC = { si: '✅ Sì', no: '❌ No', satispay: '📱 Satispay', conto: '👛 Borsellino' };
+const icInc = i => i === 'no' ? '❌' : i === 'satispay' ? '📱' : i === 'conto' ? '👛' : '✅';
+S.bor = LS.get('borsellino', null);
 S.lot = LS.get('lotterie', []); if (!Array.isArray(S.lot)) S.lot = []; S.lotSel = null; S.lotEdit = null; S.num = null; S.numInc = 'no';
 const cognome = s => { const w = String(s).trim().split(/\s+/); return w.length > 1 ? w.slice(0, -1).join(' ') : w[0]; };   // "De Lorenzi Enrico" → "De Lorenzi"
 const lotCur = () => S.lot.find(l => l.id === S.lotSel);
 const dIt = s => s ? s.split('-').reverse().join('/') : '—';
 function statLot(l) {
   const v = Object.values(l.numeri || {}), c = k => v.filter(x => x.inc === k).length;
-  return { venduti: v.length, si: c('si'), no: c('no'), sp: c('satispay') };
+  return { venduti: v.length, si: c('si'), no: c('no'), sp: c('satispay'), co: c('conto') };
 }
 async function caricaLotterie() {
   renderLot();
   if (!S.cfg.url) return;
   try {
-    const j = await api({ action: 'lotterie' });
+    // dopo l'estrazione, se mancano i numeri usciti, chiede allo script di cercarli (serve un POST: scrive sul foglio)
+    const manca = S.lot.some(l => l.stato !== 'chiusa' && l.ruota && l.data && l.data <= oggi() && !((l.premi || []).length && l.premi.every(p => p.vincente)));
+    const j = manca ? await post({ action: 'lotterie' }) : await api({ action: 'lotterie' });
     if (!Array.isArray(j.lotterie)) throw new Error(VECCHIO);
     S.lot = j.lotterie; LS.set('lotterie', S.lot); renderLot();
   } catch (e) { avvisoScript(e.message); }
+}
+/* --- Borsellino lotterie: saldo = versamenti − numeri segnati 👛. Non tocca i conti del bar --- */
+function borsellini() {
+  const B = {}, g = n => (B[n] = B[n] || { vers: 0, add: 0, num: [], saldo: 0 });
+  if (S.bor) Object.entries(S.bor.versato || {}).forEach(([n, v]) => g(n).vers += v);
+  S.lot.forEach(l => Object.entries(l.numeri || {}).forEach(([n, x]) => {
+    if (x.inc !== 'conto') return;
+    const b = g(x.da || x.nome); b.add += l.prezzo || 0; b.num.push({ n: +n, lot: l.nome, per: x.da ? x.nome : '' });
+  }));
+  Object.values(B).forEach(b => b.saldo = r2(b.vers - b.add));
+  return B;
+}
+function borHtml() {
+  if (!S.bor) return `<div class="card"><h3>👛 Borsellino lotterie</h3><div class="sub" style="margin:0">Si attiva quando pubblichi il nuovo Code.gs.</div></div>`;
+  const B = borsellini(), nomi = Object.keys(B).sort((a, b) => B[a].saldo - B[b].saldo || a.localeCompare(b));
+  const deb = r2(nomi.reduce((s, n) => s + Math.max(0, -B[n].saldo), 0)), cre = r2(nomi.reduce((s, n) => s + Math.max(0, B[n].saldo), 0));
+  return `<div class="card"><h3>👛 Borsellino lotterie</h3>
+    <div class="row" style="justify-content:space-between"><div><div class="sub" style="margin:0">Da versare</div><div class="big" style="color:#ff5252">${eur(deb)}</div></div><div><div class="sub" style="margin:0">Crediti</div><div class="big" style="color:var(--ok)">${eur(cre)}</div></div></div>
+    ${nomi.length ? `<table>${nomi.map(n => `<tr class="pers" data-b="${esc(n)}"><td>${qTag(n)}${esc(n)}</td><td class="n">${saldoHtml2(B[n].saldo)}</td></tr>`).join('')}</table>` : '<div class="empty">Nessun movimento</div>'}
+    <div class="row" style="margin-top:12px"><input id="bNuovo" list="dlBor" placeholder="Altro nome da ricaricare" autocomplete="off"><button onclick="const n=$('bNuovo').value.trim().replace(/\\s+/g,' ');if(n)apriBor(n)">Apri</button></div>
+    <datalist id="dlBor">${S.personale.map(p => `<option value="${esc(p.nome)}">`).join('')}</datalist>
+    <button class="p" style="width:100%;margin-top:8px" onclick="condividiBor()">📤 Condividi chi deve versare</button></div>`;
+}
+const saldoHtml2 = s => s < 0 ? `<span class="neg">deve ${eur(-s)}</span>` : s > 0 ? `<span class="pos">credito ${eur(s)}</span>` : '<span class="zero">in pari</span>';   // senza la soglia del bar
+function apriBor(n) {
+  S.borCur = n; $('bImp').value = ''; renderBor(); $('ovB').classList.add('on');
+}
+function renderBor() {
+  const b = borsellini()[S.borCur] || { vers: 0, add: 0, num: [], saldo: 0 }, per = {};
+  b.num.forEach(x => (per[x.lot] = per[x.lot] || []).push(x.n + (x.per ? ` (${x.per})` : '')));
+  $('bNome').innerHTML = '👛 ' + qTag(S.borCur) + esc(S.borCur);
+  $('bSaldo').innerHTML = saldoHtml2(b.saldo);
+  $('bImp').placeholder = b.saldo < 0 ? 'Per saldare: ' + eur(-b.saldo) : '€';
+  const mov = ((S.bor || {}).ultimi || []).filter(m => m.nome === S.borCur);
+  $('bDett').innerHTML = `<div class="sub">Numeri ${eur(b.add)} · versati ${eur(b.vers)}</div>` +
+    Object.entries(per).map(([l, a]) => `<div style="margin-bottom:8px"><b>${esc(l)}</b><br>${esc(a.join(', '))}</div>`).join('') +
+    mov.map(m => `<div class="sub" style="margin:0 0 4px">${esc(m.quando)} · ${eur(m.importo)} ${esc(m.metodo)}${m.barista ? ' · ' + esc(m.barista) : ''}</div>`).join('');
+}
+async function versaBor(segno, metodo) {
+  const v = r2(parseFloat(String($('bImp').value).replace(',', '.')));
+  if (!(v > 0)) { toast('Importo non valido'); return; }
+  const nome = S.borCur, k = [nome, segno * v, metodo].join('|');
+  if (!S.borTx || S.borTx.k !== k) S.borTx = { k, id: uid() };          // stesso id se si riprova dopo un errore di rete: niente doppioni
+  document.querySelectorAll('.bv').forEach(b => b.disabled = true);
+  try {
+    const j = await post({ action: 'versaBorsellino', id: S.borTx.id, nome, importo: segno * v, metodo, barista: S.cfg.barista });
+    S.borTx = null; S.lot = j.lotterie; LS.set('lotterie', S.lot); $('bImp').value = '';
+    if (S.borCur === nome) renderBor();
+    renderLot(); toast(`👛 ${nome}: ${segno > 0 ? 'versati' : 'tolti'} ${eur(v)}`);
+  } catch (e) { avvisoScript(e.message); }
+  finally { document.querySelectorAll('.bv').forEach(b => b.disabled = false); }
+}
+async function condividiBor() {
+  const B = borsellini(), deb = Object.keys(B).filter(n => B[n].saldo < 0).sort((a, b) => B[a].saldo - B[b].saldo);
+  const t = '👛 BORSELLINO LOTTERIE\n\n' + (deb.length ? deb.map(n => `• ${qTxt(n)}: ${eur(-B[n].saldo)}`).join('\n') + `\n\nTotale da versare: ${eur(deb.reduce((s, n) => s - B[n].saldo, 0))}` : 'Tutti in pari');
+  try { if (navigator.share) { await navigator.share({ text: t }); return; } } catch (e) { return; }
+  try { await navigator.clipboard.writeText(t); toast('Copiato negli appunti'); } catch (e) { toast('Copia non riuscita'); }
 }
 function renderLot() {
   const l = lotCur();
   $('lotList').style.display = l ? 'none' : 'block';
   $('lotDett').style.display = l ? 'block' : 'none';
   if (l) { renderLotDett(l); renderFs(); return; }
+  if (document.activeElement && document.activeElement.id === 'bNuovo') return;   // sta scrivendo un nome
   $('lotList').innerHTML = `<button class="p" style="width:100%;margin-bottom:12px" onclick="apriLot()">＋ Nuova lotteria</button>` +
     (S.lot.length ? S.lot.map(x => {
       const s = statLot(x);
       return `<div class="lcard ${x.stato === 'chiusa' ? 'chiusa' : ''}" data-id="${esc(x.id)}"><h4>🎟️ ${esc(x.nome)}${x.stato === 'chiusa' ? ' · chiusa' : ''}</h4>
         <div class="sub" style="margin:0">Ruota di ${esc(x.ruota || '—')} · estrazione ${dIt(x.data)}</div>
-        <div class="sub" style="margin:6px 0 0">${s.venduti}/90 venduti · incassati ${s.si + s.sp} · da incassare <b class="${s.no ? 'neg' : 'zero'}">${s.no}</b>${(x.premi || []).length ? ` · 🏆 ${x.premi.length} prem${x.premi.length > 1 ? 'i' : 'io'}` : ''}</div></div>`;
-    }).join('') : '<div class="empty">Nessuna lotteria. Creane una con ＋</div>');
+        <div class="sub" style="margin:6px 0 0">${s.venduti}/90 venduti · incassati ${s.si + s.sp} · 👛 ${s.co} · da incassare <b class="${s.no ? 'neg' : 'zero'}">${s.no}</b>${(x.premi || []).length ? ` · 🏆 ${x.premi.length} prem${x.premi.length > 1 ? 'i' : 'io'}` : ''}</div></div>`;
+    }).join('') : '<div class="empty">Nessuna lotteria. Creane una con ＋</div>') + borHtml();
+  $('lotList').querySelectorAll('tr[data-b]').forEach(r => r.onclick = () => apriBor(r.dataset.b));
   $('lotList').querySelectorAll('.lcard').forEach(c => c.onclick = () => { S.lotSel = c.dataset.id; renderLot(); window.scrollTo(0, 0); });
 }
 function renderLotDett(l) {
@@ -716,7 +805,7 @@ function renderLotDett(l) {
         <div><div class="sub" style="margin:0">Incassati</div><div class="big" style="color:var(--ok)">${s.si + s.sp}</div>${p ? `<div class="sub" style="margin:0">${eur((s.si + s.sp) * p)}</div>` : ''}</div>
         <div><div class="sub" style="margin:0">Da incassare</div><div class="big" style="color:#ff5252">${s.no}</div>${p ? `<div class="sub" style="margin:0">${eur(s.no * p)}</div>` : ''}</div>
       </div>
-      <div class="sub" style="margin:6px 0 0">Di cui contanti ${s.si} · Satispay ${s.sp}</div>
+      <div class="sub" style="margin:6px 0 0">Incassati: contanti ${s.si} · Satispay ${s.sp}<br>👛 Sul borsellino: ${s.co}${p ? ' · ' + eur(s.co * p) : ''}</div>
       <div class="winbox" style="color:inherit;font-weight:400">
         ${premi.length ? premi.map((pr, i) => {
           const w = pr.vincente && N[pr.vincente];
@@ -729,7 +818,7 @@ function renderLotDett(l) {
       </div>
     </div>
     <div class="B">
-      <div class="leg"><span><i style="background:var(--card2)"></i>Libero</span><span><i style="background:#1b5e20"></i>Incassato</span><span><i style="background:#4a2c8f"></i>Satispay</span><span><i style="background:#8e1b1b"></i>Non pagato</span><span>Tocca più numeri e premi Assegna</span></div>
+      <div class="leg"><span><i style="background:var(--card2)"></i>Libero</span><span><i style="background:#1b5e20"></i>Incassato</span><span><i style="background:#4a2c8f"></i>Satispay</span><span><i style="background:#a35a00"></i>Borsellino</span><span><i style="background:#8e1b1b"></i>Non pagato</span><span>Tocca più numeri e premi Assegna</span></div>
       <div class="lgrid" id="lgrid">${Array.from({ length: 90 }, (_, i) => i + 1).map(n => `<div class="ln ${N[n] ? N[n].inc : ''} ${vinc[n] ? 'win' : ''} ${S.sel.has(n) ? 'sel' : ''}" data-n="${n}" title="${N[n] ? esc(N[n].nome) : 'libero'}">${n}${N[n] ? `<span class="cg">${esc(cognome(N[n].nome))}</span>` : ''}${vinc[n] ? `<span class="rk">${vinc[n]}°</span>` : ''}</div>`).join('')}</div>
       <div class="row" style="margin-top:10px">
         <button style="flex:1" onclick="selLiberi()">Seleziona liberi</button>
@@ -739,7 +828,7 @@ function renderLotDett(l) {
     </div>
     <div class="C card"><h3>Per persona <small style="text-transform:none;letter-spacing:0">· tocca per selezionare i suoi numeri</small></h3>
       ${Object.keys(perNome).length ? `<table><tr><th>Nome</th><th>Numeri</th></tr>${Object.keys(perNome).sort(perGrado).map(nm =>
-        `<tr class="pers" data-nm="${esc(nm)}"><td>${qTag(nm)}${esc(nm)}</td><td>${perNome[nm].sort((a, b) => a[0] - b[0]).map(([n, i]) => `<span style="white-space:nowrap">${n}${i === 'no' ? '❌' : i === 'satispay' ? '📱' : '✅'}</span>`).join(' ')}</td></tr>`).join('')}</table>` : '<div class="empty">Nessun numero venduto</div>'}
+        `<tr class="pers" data-nm="${esc(nm)}"><td>${qTag(nm)}${esc(nm)}</td><td>${perNome[nm].sort((a, b) => a[0] - b[0]).map(([n, i]) => `<span style="white-space:nowrap">${n}${icInc(i)}</span>`).join(' ')}</td></tr>`).join('')}</table>` : '<div class="empty">Nessun numero venduto</div>'}
     </div>
     </div>`;
   $('lgrid').querySelectorAll('.ln').forEach(c => c.onclick = () => selToggle(+c.dataset.n));
@@ -817,7 +906,8 @@ function apriSel() {
   const l = lotCur(); if (!l || !S.sel.size) return;
   const N = l.numeri || {}, nums = [...S.sel].sort((a, b) => a - b);
   const occ = nums.filter(n => N[n]), nomi = [...new Set(occ.map(n => N[n].nome))];
-  const incs = [...new Set(occ.map(n => N[n].inc))];
+  const incs = [...new Set(occ.map(n => N[n].inc))], das = [...new Set(occ.map(n => N[n].da || ''))];
+  $('nmDa').value = das.length === 1 && occ.length === nums.length ? das[0] : '';
   S.num = { nums, prev: Object.fromEntries(nums.map(n => [n, N[n] ? N[n].nome : ''])) };
   $('nmTit').textContent = nums.length > 1 ? `${nums.length} numeri` : 'Numero ' + nums[0];
   $('nmSub').innerHTML = nums.map(n => `<b>${n}</b>${N[n] ? ' (' + esc(N[n].nome) + ')' : ''}`).join(' · ');
@@ -836,13 +926,15 @@ function aggTasto() {
   const n = S.num ? S.num.nums.length : 0, l = lotCur(), p = l ? l.prezzo || 0 : 0;
   $('nmSalva').textContent = `✅ Inserisci ${n > 1 ? n + ' numeri' : ''}${p && n > 1 ? ' (' + eur(n * p) + ')' : ''}`;
 }
-function setInc(i) { S.numInc = i; $('nmInc').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.i === i)); }
+function setInc(i) {
+  if (i === 'conto' && !S.bor) { toast('Per il borsellino serve il nuovo Code.gs'); i = 'no'; }
+  S.numInc = i; $('nmDaBox').style.display = i === 'conto' ? 'block' : 'none'; $('nmInc').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.i === i)); }
 async function scriviNumeri(nome) {
   const l = lotCur(); if (!l || !S.num) return;
   const items = S.num.nums.map(n => ({ num: n, prev: S.num.prev[n] }));
   $('nmSalva').disabled = true;
   try {
-    const j = await post({ action: 'numeri', lid: l.id, items, nome, inc: S.numInc, barista: S.cfg.barista });
+    const j = await post({ action: 'numeri', lid: l.id, items, nome, inc: S.numInc, da: S.numInc === 'conto' ? $('nmDa').value.trim().replace(/\s+/g, ' ') : '', barista: S.cfg.barista });
     S.lot = j.lotterie; LS.set('lotterie', S.lot);
     if (nome) { S.recenti = [nome, ...S.recenti.filter(x => x !== nome)].slice(0, 8); LS.set('recenti', S.recenti); S.lastInc = S.numInc; LS.set('lastInc', S.lastInc); }
     chiudi(); selPulisci(); renderLot();
@@ -889,8 +981,8 @@ function condividiLot() {
   const l = lotCur(); if (!l) return;
   const N = l.numeri || {}, s = statLot(l);
   let t = `🎟️ ${l.nome}\nRuota di ${l.ruota} · estrazione ${dIt(l.data)}\n\n`;
-  for (let n = 1; n <= 90; n++) if (N[n]) t += `${n} – ${qTxt(N[n].nome)}${N[n].inc === 'no' ? ' ❌' : N[n].inc === 'satispay' ? ' 📱' : ' ✅'}\n`;
-  t += `\nVenduti ${s.venduti}/90 · da incassare ${s.no}`;
+  for (let n = 1; n <= 90; n++) if (N[n]) t += `${n} – ${qTxt(N[n].nome)} ${icInc(N[n].inc)}\n`;
+  t += `\nVenduti ${s.venduti}/90 · sul borsellino ${s.co} · da incassare ${s.no}`;
   const liberi = Array.from({ length: 90 }, (_, i) => i + 1).filter(n => !N[n]);
   if (liberi.length && liberi.length < 90) t += `\nLiberi: ${liberi.join(', ')}`;
   if ((l.premi || []).length) {
@@ -983,7 +1075,7 @@ async function salvaPin() {
 }
 
 /* ---------- Avvio ---------- */
-if (!S.cfg.url || S.cfg.url === 'demo') { S.cfg.url = URL_DEFAULT; LS.set('cfg', S.cfg); }
+if (!S.cfg.url || S.cfg.url === 'demo' || S.cfg.url === URL_VECCHIO) { S.cfg.url = URL_DEFAULT; LS.set('cfg', S.cfg); }
 try { localStorage.removeItem('barcollo_demo_db'); } catch (e) {}
 render(); renderQ();
 if (!S.cfg.url) vai('set');

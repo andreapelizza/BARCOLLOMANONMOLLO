@@ -319,7 +319,7 @@ tr.pers{cursor:pointer}
     <input id="gpNome" placeholder="Es. Rossi Mario">
     <div class="sub" id="gpAvv" style="margin-top:6px"></div>
     <label>Qualifica</label>
-    <select id="gpQual"><option value="">Altro / esterno</option><option>CR</option><option>CSE</option><option>CS</option><option>VC</option><option>VE</option><option>VF</option><option>VV</option><option value="PENS">Pensionato</option></select>
+    <select id="gpQual"></select>
     <label>Sede di servizio</label>
     <select id="gpSede"></select>
     <label class="sw"><input type="checkbox" id="gpAtt">Attivo (compare al banco e in lotteria)</label>
@@ -383,7 +383,7 @@ tr.pers{cursor:pointer}
     <label>Nome e cognome</label>
     <input id="nNome" placeholder="Es. Rossi Mario">
     <label>Qualifica</label>
-    <select id="nQual"><option value="">Altro / esterno</option><option>CR</option><option>CSE</option><option>CS</option><option>VC</option><option>VE</option><option>VF</option><option>VV</option><option value="PENS">Pensionato</option></select>
+    <select id="nQual"></select>
     <label>Sede di servizio</label>
     <select id="nSede"></select>
     <button class="p" style="width:100%;margin-top:16px" onclick="nuovaPersona()">Aggiungi</button>
@@ -469,7 +469,18 @@ function opzSedi(sel, vuoto) {
   const extra = sel && !TUTTE_SEDI.includes(sel) ? `<option selected>${esc(sel)}</option>` : '';       // sede scritta a mano sul foglio
   return `<option value="">${vuoto}</option>${extra}` + Object.entries(SEDI).map(([g, L]) => `<optgroup label="${g}">${L.map(x => `<option ${x === sel ? 'selected' : ''}>${esc(x)}</option>`).join('')}</optgroup>`).join('');
 }
-const QUALIFICHE = ['CR', 'CSE', 'CS', 'VC', 'VE', 'VF', 'VV', 'PENS'];          // ordine gerarchico, poi tutti gli altri (+)
+/* Qualifiche in ordine gerarchico, con la sigla mostrata accanto al nome. Ci sono sia quelle attuali sia quelle del d.lgs. 231/2026, in vigore dal 30/12/2026 */
+const QUAL = {
+  'Dirigenti': { COM: 'Comandante', DS: 'Dirigente superiore', PD: 'Primo dirigente' },
+  'Direttivi': { DVD: 'Direttore vicedirigente', DIR: 'Direttore', VD: 'Vicedirettore', DCA: 'Direttore coordinatore aggiunto', DA: 'Direttore aggiunto', VDA: 'Vicedirettore aggiunto' },
+  'Ispettori': { SDA: 'Sostituto direttore antincendi', IAC: 'Ispettore antincendi coordinatore', ICA: 'Ispettore antincendi capo', IAE: 'Ispettore antincendi esperto', IA: 'Ispettore antincendi', VI: 'Viceispettore antincendi' },
+  'Capi': { CR: 'Capo reparto', CSE: 'Capo squadra esperto', CS: 'Capo squadra' },
+  'Vigili': { VC: 'Vigile coordinatore', VE: 'Vigile esperto', VF: 'Vigile del fuoco', VV: 'Vigile volontario' },
+  'Altri': { PENS: 'Pensionato' }
+};
+const QUALIFICHE = Object.values(QUAL).flatMap(g => Object.keys(g));
+const opzQual = '<option value="">Altro / esterno</option>' + Object.entries(QUAL).map(([g, q]) => `<optgroup label="${g}">${Object.entries(q).map(([s, n]) => `<option value="${s}">${s === 'PENS' ? n : s + ' · ' + n}</option>`).join('')}</optgroup>`).join('');
+$('gpQual').innerHTML = $('nQual').innerHTML = opzQual;
 const rank = n => { const i = QUALIFICHE.indexOf(qual(n)); return i < 0 ? 99 : i; };
 const perGrado = (a, b) => rank(a) - rank(b) || a.localeCompare(b);
 const qTag = n => qual(n) ? `<span class="q">${esc(qual(n))}</span>` : '';

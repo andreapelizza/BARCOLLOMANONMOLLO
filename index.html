@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#121212">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Barcollo">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone/icona-192.png">
+<link rel="apple-touch-icon" href="icone/icona-180.png">
 <title>Barcollo — Bar VVF Turno B</title>
 <style>
 :root{--bg:#121212;--card:#1e1e1e;--card2:#2a2a2a;--red:#d32f2f;--red2:#b71c1c;--amb:#ffb300;--ok:#43a047;--tx:#eee;--mut:#999;--r:14px}
@@ -70,7 +76,7 @@ tr.alert td{background:#2a1515}
 .card h3{margin:0 0 10px;font-size:15px;color:var(--mut);text-transform:uppercase;letter-spacing:1px}
 label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
 .big{font-size:28px;font-weight:900}
-.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#333;padding:10px 16px;border-radius:20px;font-size:14px;z-index:20;opacity:0;transition:.25s;pointer-events:none}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#333;padding:10px 16px;border-radius:20px;font-size:14px;z-index:90;opacity:0;transition:.25s;pointer-events:none}
 .toast.on{opacity:1}
 .pod{display:flex;gap:8px;margin-bottom:6px;align-items:center}
 .pod .bar{height:10px;background:var(--red);border-radius:5px}
@@ -145,6 +151,7 @@ tr.pers{cursor:pointer}
 .gh small{color:var(--mut);font-weight:600}
 .tt{display:inline-block;font-size:10px;font-weight:800;background:#1a3a52;color:#90caf9;border-radius:4px;padding:1px 5px;margin-left:5px;vertical-align:2px}
 #ovLog{position:fixed;inset:0;z-index:60;background:var(--bg);display:none;overflow:auto;padding:calc(40px + env(safe-area-inset-top)) 20px 30px}
+#ovBio{position:fixed;inset:0;z-index:55;background:var(--bg);display:none;align-items:center;justify-content:center;padding:20px;text-align:center}#ovBio.on{display:flex}#ovBio>div{width:100%;max-width:420px}#ovBio h1{letter-spacing:3px;margin:0 0 6px}#ovBio h1 span{color:var(--red)}
 #ovLog.on{display:block}#ovLog>div{max-width:420px;margin:0 auto}#ovLog h1{text-align:center;letter-spacing:3px;margin:0 0 6px}#ovLog h1 span{color:var(--red)}
 .grow.ck{outline:2px solid var(--amb);outline-offset:-2px}
 .grow .nm{flex:1;font-weight:600}.grow.off{opacity:.45}.grow small{color:var(--mut)}
@@ -215,6 +222,7 @@ tr.pers{cursor:pointer}
   <!-- IMPOSTAZIONI -->
   <section class="view" id="v-set">
     <div class="card" id="ioCard"></div>
+    <div class="card" id="appCard" style="display:none"></div>
     <div class="card s2">
       <h3>Impostazioni</h3>
       <label>URL Web App (Apps Script /exec)</label>
@@ -425,6 +433,23 @@ tr.pers{cursor:pointer}
   <div class="sub" style="margin-top:16px;text-align:center">PIN dimenticato? Chiedi un codice nuovo a chi gestisce Barcollo.</div>
 </div></div>
 
+<!-- Blocco con impronta o viso -->
+<div id="ovBio"><div>
+  <img src="icone/icona-192.png" width="96" height="96" alt="" style="border-radius:22px;margin-bottom:14px">
+  <h1>BAR<span>COLLO</span></h1>
+  <div class="sub" id="bioNome" style="margin-bottom:24px"></div>
+  <button class="ins" id="bioVai" onclick="sblocca()">👆 Sblocca con impronta o viso</button>
+  <button style="width:100%;margin-top:10px" onclick="bioConPin()">Usa il PIN</button>
+</div></div>
+
+<!-- Proposta dopo l'accesso -->
+<div class="ov" id="ovBioSi"><div class="sheet">
+  <h2>👆 Apri con impronta o viso?</h2>
+  <div class="sub">Su questo telefono Barcollo si sblocca come fai con il telefono stesso. Il PIN resta valido come riserva.</div>
+  <button class="ins" onclick="attivaBio()">Sì, attiva</button>
+  <button style="width:100%;margin-top:8px" onclick="LS.set('bioNo',1);chiudi()">Non ora</button>
+</div></div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -466,7 +491,7 @@ function salvaIo(token, io) {
   if (prima !== JSON.stringify(S.io) + liv()) renderIo();
 }
 function renderIo() {
-  $('ioCard').innerHTML = S.io ? `<h3>Accesso</h3><div class="row"><div style="flex:1"><b>👤 ${esc(S.io.nome)}</b><div class="sub" style="margin:2px 0 0">${NOMI_RUOLO[S.io.ruolo] || ''}</div></div><button onclick="esciIo()">Esci</button></div>`
+  $('ioCard').innerHTML = S.io ? `<h3>Accesso</h3><div class="row"><div style="flex:1"><b>👤 ${esc(S.io.nome)}</b><div class="sub" style="margin:2px 0 0">${NOMI_RUOLO[S.io.ruolo] || ''}</div></div><button onclick="esciIo()">Esci</button></div>${S.bioOk ? `<button style="width:100%;margin-top:10px" onclick="${S.bio ? 'togliBio()' : 'attivaBio()'}">${S.bio ? '👆 Impronta o viso: attivo · tocca per togliere' : '👆 Attiva impronta o viso'}</button>` : ''}`
     : `<h3>Accesso</h3><div class="sub">Per ora l'app è aperta a tutti. Se hai già il codice puoi entrare con il tuo nome.</div><button class="p" style="width:100%" onclick="mostraLogin()">🔑 Entra</button>`;
 }
 function modoLogin(primo) {
@@ -488,8 +513,13 @@ async function entraIo() {
   $('lgVai').disabled = true;
   try {
     const j = await post(Object.assign({ action: 'entra', chi, pin }, S.primo ? { codice } : {}));
-    salvaIo(j.token, j.io); $('ovLog').classList.remove('on'); $('lgPin').value = $('lgPin2').value = $('lgCod').value = '';
-    S.agg = {}; S.pag = {}; S.saldi = {}; $('rep').innerHTML = ''; selPulisci(); render(); vai('banco'); toast('Ciao ' + j.io.nome);
+    const vecchio = S.token;
+    if (S.bio && S.bio.nome !== j.io.nome) salvaBio(null);                // è entrato un altro: l'impronta era di chi c'era prima
+    salvaIo(j.token, j.io); $('ovLog').classList.remove('on'); $('ovBio').classList.remove('on');
+    if (vecchio && vecchio !== j.token) post({ action: 'esci', token: vecchio }).catch(() => {});   // rientrato con il PIN: l'accesso di prima non serve più
+    $('lgPin').value = $('lgPin2').value = $('lgCod').value = '';
+    S.agg = {}; S.pag = {}; S.saldi = {}; $('rep').innerHTML = ''; selPulisci(); render(); vai('banco');
+    if (S.bioOk && !S.bio && !LS.get('bioNo', 0)) $('ovBioSi').classList.add('on'); else toast('Ciao ' + j.io.nome);
     await carica(); flush(); caricaLotterie();
   } catch (e) { toast('⚠️ ' + (/azione sconosciuta/.test(e.message) ? VECCHIO : e.message)); }
   finally { $('lgVai').disabled = false; }
@@ -497,9 +527,67 @@ async function entraIo() {
 async function esciIo() {
   if (S.queue.length) { toast('Aspetta: ci sono operazioni da inviare'); flush(); return; }
   try { await post({ action: 'esci' }); } catch (e) { toast('Serve la rete per uscire'); return; }
-  salvaIo('', null); S.agg = {}; S.pag = {}; S.saldi = {}; $('rep').innerHTML = ''; render(); toast('Uscito');
+  salvaBio(null); salvaIo('', null); S.agg = {}; S.pag = {}; S.saldi = {}; $('rep').innerHTML = ''; render(); toast('Uscito');
   if (S.login) mostraLogin(); else carica();
 }
+
+/* ---------- Impronta o viso: blocca l'app su questo telefono, dopo che si è entrati con il PIN. Il controllo lo fa il telefono ---------- */
+S.bio = LS.get('bio', null); S.bioOk = false; S.via = 0;
+const BLOCCO_DOPO = 5 * 60000;                                             // minuti in sottofondo prima di richiederla
+const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))), daB64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
+const aCaso = n => crypto.getRandomValues(new Uint8Array(n));
+function salvaBio(b) { S.bio = b; LS.set('bio', b); renderIo(); }
+async function attivaBio() {
+  chiudi(); if (!S.io) return;
+  try {
+    const c = await navigator.credentials.create({ publicKey: {
+      challenge: aCaso(32), rp: { name: 'Barcollo' }, user: { id: aCaso(16), name: S.io.nome, displayName: S.io.nome },
+      pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+      authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' }, timeout: 60000 } });
+    salvaBio({ id: b64(c.rawId), nome: S.io.nome }); toast('👆 Attivo: dalla prossima apertura');
+  } catch (e) { toast('Non attivato: puoi riprovare da Impostazioni'); }
+}
+function togliBio() { LS.set('bioNo', 1); salvaBio(null); toast('Impronta o viso tolti da questo telefono'); }
+const bloccata = () => $('ovBio').classList.contains('on');
+function blocca(subito) {
+  if (!S.bio || !S.token || !S.io || bloccata()) return;
+  $('bioNome').textContent = S.bio.nome; $('ovBio').classList.add('on');
+  if (subito) sblocca(true);
+}
+async function sblocca(zitto) {
+  if (S.bioIn) return; S.bioIn = true;
+  try {
+    const r = await navigator.credentials.get({ publicKey: { challenge: aCaso(32), userVerification: 'required', timeout: 60000,
+      allowCredentials: [{ type: 'public-key', id: daB64(S.bio.id), transports: ['internal'] }] } });
+    if (!(new Uint8Array(r.response.authenticatorData)[32] & 4)) throw 0;     // bit "persona verificata"
+    $('ovBio').classList.remove('on');
+  } catch (e) { if (!zitto) toast('Non riconosciuto: riprova o usa il PIN'); }
+  finally { S.bioIn = false; }
+}
+function bioConPin() { mostraLogin(); $('lgChi').value = S.bio ? S.bio.nome : ''; $('lgAnn').style.display = 'block'; $('lgPin').focus(); }
+(async () => {
+  try { S.bioOk = !!window.PublicKeyCredential && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable(); } catch (e) {}
+  renderIo();
+})();
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') S.via = Date.now();
+  else if (S.via && Date.now() - S.via > BLOCCO_DOPO) blocca(true);
+});
+
+/* ---------- App sulla schermata Home ---------- */
+const daIcona = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const iOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function renderApp() {
+  const c = $('appCard'); if (daIcona()) { c.style.display = 'none'; return; }
+  c.style.display = 'block';
+  c.innerHTML = '<h3>App sul telefono</h3>' + (S.inst ? '<div class="sub">Metti l\'icona di Barcollo sulla schermata Home: si apre a tutto schermo.</div><button class="p" style="width:100%" onclick="installa()">📲 Installa Barcollo</button>'
+    : iOS ? '<div class="sub" style="margin:0">Apri questa pagina in <b>Safari</b>, tocca <b>Condividi</b> e poi <b>Aggiungi alla schermata Home</b>.<br>Poi apri Barcollo dalla nuova icona ed entra lì con nome e PIN: su iPhone l\'app e Safari hanno accessi separati.</div>'
+    : '<div class="sub" style="margin:0">Apri il menu del browser (⋮) e scegli <b>Installa app</b> o <b>Aggiungi a schermata Home</b>.</div>');
+}
+async function installa() { const e = S.inst; if (!e) return; S.inst = null; e.prompt(); try { await e.userChoice; } catch (x) {} renderApp(); }
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); S.inst = e; renderApp(); });
+window.addEventListener('appinstalled', () => { S.inst = null; renderApp(); toast('📲 Barcollo installato'); });
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 
 /* ---------- Dati combinati (server + coda locale) ---------- */
 function stato() {
@@ -581,7 +669,7 @@ async function post(body) {
   if (!S.cfg.url) throw new Error('URL non configurato');
   const r = await fetch(S.cfg.url, { method: 'POST', body: JSON.stringify(S.token ? Object.assign({ token: S.token }, body) : body) }); // text/plain: niente preflight CORS
   const j = await r.json();
-  if (!j.ok && j.error === 'ACCESSO') { S.login = true; LS.set('login', true); salvaIo('', null); mostraLogin(); throw new Error('Entra con il tuo nome'); }
+  if (!j.ok && j.error === 'ACCESSO') { S.login = true; LS.set('login', true); salvaIo('', null); $('ovBio').classList.remove('on'); mostraLogin(); throw new Error('Entra con il tuo nome'); }
   if (!j.ok) throw new Error(j.error || 'errore');
   if ('login' in j) {
     if (S.login !== j.login) { S.login = j.login; LS.set('login', j.login); }
@@ -1331,7 +1419,7 @@ async function salvaPin() {
 if (!S.cfg.url || S.cfg.url === 'demo' || S.cfg.url === URL_VECCHIO) { S.cfg.url = URL_DEFAULT; LS.set('cfg', S.cfg); }
 try { localStorage.removeItem('barcollo_demo_db'); } catch (e) {}
 $('nSede').innerHTML = opzSedi('', 'Da assegnare');
-applicaRuolo(); renderIo(); if (S.login && !S.token) mostraLogin();
+applicaRuolo(); renderIo(); renderApp(); if (S.login && !S.token) mostraLogin(); blocca(true);
 $('lgPin').addEventListener('keydown', e => { if (e.key === 'Enter' && !S.primo) entraIo(); });
 render(); renderQ();
 if (!S.cfg.url) vai('set');

@@ -340,11 +340,11 @@ tr.pers{cursor:pointer}
     <input id="gpNome" placeholder="Es. Rossi Mario">
     <div class="sub" id="gpAvv" style="margin-top:6px"></div>
     <label>Qualifica</label>
-    <select id="gpQual"></select>
+    <select id="gpQual" onchange="aggTurnoGP()"></select>
     <label>Sede di servizio</label>
     <select id="gpSede"></select>
-    <div class="row"><div style="flex:1"><label>Servizio</label><select id="gpServ"><option value="">Operativo</option><option>Giornaliero</option></select></div>
-    <div style="flex:1"><label>Turno</label><select id="gpTurno"><option>A</option><option>B</option><option>C</option><option>D</option></select></div></div>
+    <div class="row"><div style="flex:1"><label>Servizio</label><select id="gpServ" onchange="aggTurnoGP()"><option value="">Operativo</option><option>Giornaliero</option></select></div>
+    <div style="flex:1"><label>Turno</label><select id="gpTurno"><option value="">— nessuno —</option><option>A</option><option>B</option><option>C</option><option>D</option></select></div></div>
     <label class="sw"><input type="checkbox" id="gpAtt">Attivo (compare al banco e in lotteria)</label>
     <button class="ins" onclick="salvaGP()">✅ Salva</button>
     <div id="gpUni" style="margin-top:16px;border-top:1px solid #333;padding-top:8px">
@@ -654,17 +654,17 @@ const TUTTE_SEDI = Object.values(SEDI).flat();
 const sede = n => (S.personale.find(p => p.nome === n) || {}).sede || '';
 /* Raggruppa per sede; la Centrale si divide in operativi del turno B, operativi degli altri turni e giornalieri. Dentro il gruppo: prima il turno B, poi gli altri turni, per qualifica */
 function gruppi(L) {
-  const G = new Map(), CENTR = SEDI['Sede centrale'][0], ord = p => { const i = TUTTE_SEDI.indexOf(p.sede); return (!p.sede ? 900 : i < 0 ? 800 : i * 2) + (p.sede === CENTR && giorn(p) ? 1 : 0); };
-  const tOrd = p => giorn(p) || !p.turno || p.turno === TURNO ? '' : p.turno, rk = p => { const i = QUALIFICHE.indexOf(p.qualifica); return i < 0 ? 99 : i; };
+  const G = new Map(), CENTR = SEDI['Sede centrale'][0], ord = p => { if (pens(p)) return 950; const i = TUTTE_SEDI.indexOf(p.sede); return (!p.sede ? 900 : i < 0 ? 800 : i * 2) + (p.sede === CENTR && giorn(p) ? 1 : 0); };
+  const tOrd = p => giorn(p) || pens(p) || !p.turno || p.turno === TURNO ? '' : p.turno, rk = p => { const i = QUALIFICHE.indexOf(p.qualifica); return i < 0 ? 99 : i; };
   L.slice().sort((a, b) => ord(a) - ord(b) || (a.sede || '').localeCompare(b.sede || '') || tOrd(a).localeCompare(tOrd(b)) || rk(a) - rk(b) || a.nome.localeCompare(b.nome)).forEach(p => {
-    const k = !p.sede ? 'Sede da assegnare' : p.sede === CENTR ? CENTR + (giorn(p) ? ' · Giornalieri (non operativi)' : ' · Operativi · ' + (tOrd(p) ? 'Altri turni' : 'Turno ' + TURNO)) : p.sede;
+    const k = pens(p) ? 'Pensionati' : !p.sede ? 'Sede da assegnare' : p.sede === CENTR ? CENTR + (giorn(p) ? ' · Giornalieri (non operativi)' : ' · Operativi · ' + (tOrd(p) ? 'Altri turni' : 'Turno ' + TURNO)) : p.sede;
     if (!G.has(k)) G.set(k, []); G.get(k).push(p);
   });
   return [...G.entries()];
 }
-const giorn = p => p.servizio === 'Giornaliero';
+const giorn = p => p.servizio === 'Giornaliero' && !pens(p), pens = p => p.qualifica === 'PENS';   // né giornalieri né pensionati hanno un turno
 const ghHtml = (t, n) => `<div class="gh">${esc(t)} <small>(${n})</small></div>`;
-const tTag = p => !p ? '' : giorn(p) ? (p.sede === SEDI['Sede centrale'][0] ? '' : '<span class="tt">giornaliero</span>') : p.turno && p.turno !== TURNO ? `<span class="tt">turno ${esc(p.turno)}</span>` : '';
+const tTag = p => !p || pens(p) ? '' : giorn(p) ? (p.sede === SEDI['Sede centrale'][0] ? '' : '<span class="tt">giornaliero</span>') : p.turno && p.turno !== TURNO ? `<span class="tt">turno ${esc(p.turno)}</span>` : '';
 function opzSedi(sel, vuoto) {
   const extra = sel && !TUTTE_SEDI.includes(sel) ? `<option selected>${esc(sel)}</option>` : '';       // sede scritta a mano sul foglio
   return `<option value="">${vuoto}</option>${extra}` + Object.entries(SEDI).map(([g, L]) => `<optgroup label="${g}">${L.map(x => `<option ${x === sel ? 'selected' : ''}>${esc(x)}</option>`).join('')}</optgroup>`).join('');
@@ -1472,23 +1472,31 @@ function renderGest() {
 }
 /* --- assegna la sede a più persone insieme --- */
 function sedeBox(G) {
-  const senza = G.personale.filter(p => !p.sede).length, B = S.gsB || (S.gsB = {});
+  const senza = G.personale.filter(p => !p.sede && !pens(p)).length, B = S.gsB || (S.gsB = {});
   if (!S.gs) return `<button style="width:100%;margin-bottom:10px" onclick="S.gs=new Set();S.gsB={};renderGest()">🏠 Assegna sede, servizio e turno${senza ? ` (${senza} senza sede)` : ''}</button>`;
   const sel = (k, o) => `<select data-k="${k}" style="margin-top:8px" onchange="S.gsB.${k}=this.value;renderGest()">${o}</select>`, op = (k, L, v) => `<option value="">${v}</option>` + L.map(([a, t]) => `<option value="${a}" ${B[k] === a ? 'selected' : ''}>${t}</option>`).join('');
+  if (B.servizio === 'Giornaliero') B.turno = '';
   const cosa = [B.sede, B.servizio, B.turno && 'turno ' + B.turno].filter(Boolean).join(' · ');
   return `<div class="card" style="position:sticky;top:60px;z-index:4;border:1px solid var(--amb)"><b>🏠 Scegli cosa assegnare, poi tocca le persone</b>
     ${sel('sede', opzSedi(B.sede || '', 'Sede: non cambiare'))}
-    <div class="row">${sel('servizio', op('servizio', [['Operativo', 'Operativo'], ['Giornaliero', 'Giornaliero']], 'Servizio: non cambiare'))}${sel('turno', op('turno', ['A', 'B', 'C', 'D'].map(t => [t, 'Turno ' + t]), 'Turno: non cambiare'))}</div>
-    <div class="row" style="margin-top:8px"><button onclick="S.gs=new Set(S.g.personale.filter(p=>!p.sede).map(p=>p.nome));renderGest()">Tutti i senza sede</button><button onclick="S.gs=null;renderGest()">Annulla</button></div>
+    <div class="row">${sel('servizio', op('servizio', [['Operativo', 'Operativo'], ['Giornaliero', 'Giornaliero']], 'Servizio: non cambiare'))}${sel('turno', op('turno', ['A', 'B', 'C', 'D'].map(t => [t, 'Turno ' + t]), B.servizio === 'Giornaliero' ? 'Nessun turno' : 'Turno: non cambiare')).replace('<select', B.servizio === 'Giornaliero' ? '<select disabled' : '<select')}</div>
+    <div class="row" style="margin-top:8px"><button onclick="S.gs=new Set(S.g.personale.filter(p=>!p.sede&&!pens(p)).map(p=>p.nome));renderGest()">Tutti i senza sede</button><button onclick="S.gs=null;renderGest()">Annulla</button></div>
     <button class="ins" id="gsSalva" style="margin-top:8px" ${S.gs.size && cosa ? '' : 'disabled'} onclick="salvaSedi()">${S.gs.size && cosa ? `✅ ${S.gs.size} → ${esc(cosa)}` : `${S.gs.size} selezionati`}</button></div>`;
 }
 async function gestPost(b, msg) {
   try { const j = await post(Object.assign({ pin: gPin() }, b)); S.g = j.gestione; if (msg) toast(msg); carica(); return j; }
   catch (e) { toast('⚠️ ' + (/azione sconosciuta/.test(e.message) ? VECCHIO : e.message)); return null; }
 }
+/* giornalieri e pensionati: turno vuoto e bloccato; il pensionato non ha nemmeno il servizio */
+function aggTurnoGP() {
+  const pe = $('gpQual').value === 'PENS', s = $('gpServ'), t = $('gpTurno');
+  if (pe) s.value = ''; s.disabled = pe;
+  const no = pe || s.value === 'Giornaliero';
+  t.disabled = no; if (no) t.value = ''; else if (!t.value) t.value = TURNO;
+}
 async function salvaSedi() {
   const B = S.gsB, b = { action: 'assegna', nomi: [...S.gs] }; $('gsSalva').disabled = true;
-  if (B.sede) b.sede = B.sede; if (B.turno) b.turno = B.turno; if (B.servizio) b.servizio = B.servizio === 'Giornaliero' ? 'Giornaliero' : '';
+  if (B.sede) b.sede = B.sede; if (B.turno) b.turno = B.turno; if (B.servizio) b.servizio = B.servizio === 'Giornaliero' ? 'Giornaliero' : ''; if (b.servizio) b.turno = '';
   if (await gestPost(b, `✅ ${b.nomi.length} aggiornati`)) S.gs = new Set();
   renderGest();
 }
@@ -1525,7 +1533,7 @@ function apriGP(p) {
   $('gpTit').textContent = p ? 'Modifica persona' : 'Nuova persona';
   $('gpNome').value = p ? p.nome : ''; $('gpQual').value = p ? p.qualifica : ''; $('gpAtt').checked = p ? p.attivo : true;
   $('gpSede').innerHTML = opzSedi(p ? p.sede : '', 'Da assegnare');
-  $('gpServ').value = p ? p.servizio || '' : ''; $('gpTurno').value = (p && p.turno) || TURNO;
+  $('gpServ').value = p ? p.servizio || '' : ''; $('gpTurno').value = (p && p.turno) || TURNO; aggTurnoGP();
   $('gpAvv').textContent = p ? 'Se cambi il nome si aggiornano anche consumazioni, versamenti e numeri della lotteria.' : '';
   $('gpUni').style.display = p ? 'block' : 'none';
   $('gpA').innerHTML = '<option value="">Scegli la persona da tenere</option>' + S.g.personale.filter(x => !p || x.nome !== p.nome).map(x => x.nome).sort((a, b) => a.localeCompare(b)).map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');

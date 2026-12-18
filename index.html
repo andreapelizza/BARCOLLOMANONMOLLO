@@ -1167,8 +1167,8 @@ function renderLotDett(l) {
           <button style="flex:1" onclick="apriLot('${esc(l.id)}', true)">🏆 ${premi.length ? 'Modifica premi' : 'Aggiungi premi'}</button>
           ${daLeggere ? `<button class="p" style="flex:1" id="btLeggi" onclick="leggiEstr('${esc(l.id)}')">📡 Leggi estrazione</button>` : ''}
         </div>
-        ${premi.some(x => x.desc) ? `<button id="btLoc" style="width:100%;margin-top:8px;background:var(--amb);color:#222" onclick="pdfLocandina('${esc(l.id)}')">🎁 Locandina dei premi (A4)</button>` : ''}
-        ${premi.length ? `<button id="btPdf" style="width:100%;margin-top:8px${estrCompleta(l) ? ';background:#1b5e20' : ';opacity:.5'}" onclick="pdfEstrazione('${esc(l.id)}')">📄 ${estrCompleta(l) ? 'PDF premi ed estrazione (A4)' : 'PDF: pronto quando ci sono tutti gli estratti'}</button>` : ''}
+        ${premi.some(x => x.desc) ? `<div style="margin-top:12px"><b>🎁 Locandina dei premi</b><div class="row" style="margin-top:6px"><button id="btLoc" style="flex:1;background:var(--amb);color:#222" onclick="pdfLocandina('${esc(l.id)}')">📄 PDF</button><button id="btLocP" style="flex:1;background:var(--amb);color:#222" onclick="pdfLocandina('${esc(l.id)}',1)">🖼️ PNG</button></div></div>` : ''}
+        ${premi.length ? (ok => `<div style="margin-top:12px"><b>🏆 Foglio dell'estrazione</b><div class="row" style="margin-top:6px"><button id="btPdf" style="flex:1${ok}" onclick="pdfEstrazione('${esc(l.id)}')">📄 PDF</button><button id="btPng" style="flex:1${ok}" onclick="pdfEstrazione('${esc(l.id)}',1)">🖼️ PNG</button></div>${estrCompleta(l) ? '' : '<small style="color:#ccc">Si attiva quando ci sono tutti gli estratti</small>'}</div>`)(estrCompleta(l) ? ';background:#1b5e20' : ';opacity:.5') : ''}
       </div>
     </div>
     <div class="B">
@@ -1242,9 +1242,28 @@ function adesiviPremio(t, i) {
     [/bottigli|vino|spumant|prosecc|champagne|sangioves|liquor|amaro|grappa|olio/, 'bottiglia'], [/caff|colazion/, 'tazza']].filter(x => x[0].test(t)).map(x => x[1]).slice(0, 2);
   return a.length ? a : [/ross/.test(t) ? 'rosso' : /blu|azzurr/.test(t) ? 'blu' : /verd/.test(t) ? 'verde' : ['rosso', 'blu', 'verde'][i % 3]];
 }
+/* foglio A4 su un'immagine: gli stessi comandi del PDF usati qui sotto, così PDF e PNG escono uguali (10 punti per mm, circa 250 dpi) */
+async function telaA4() {
+  const IM = {}, c = document.createElement('canvas'); c.width = 2100; c.height = 2970;
+  await Promise.all(Object.entries(window.ADESIVI).map(([k, u]) => new Promise((ok, no) => { const i = new Image(); i.onload = ok; i.onerror = () => no(new Error('Immagine non riuscita')); i.src = u; IM[u] = i; })));
+  const x = c.getContext('2d'), PT = 25.4 / 72; let pieno = '#000', riga = '#000', testo = '#000', corpo = 12, peso = 'normal';
+  x.scale(10, 10); x.fillStyle = '#fff'; x.fillRect(0, 0, 210, 297);
+  const col = a => `rgb(${a.join()})`, car = () => x.font = `${peso} ${corpo * PT}px Helvetica, Arial, "Liberation Sans", sans-serif`;
+  const fa = s => { if (s !== 'S') { x.fillStyle = pieno; x.fill(); } if (s !== 'F') { x.strokeStyle = riga; x.stroke(); } };
+  const ovale = (a, b, r, q, s) => { x.beginPath(); x.ellipse(a, b, r, q, 0, 0, 2 * Math.PI); fa(s); };
+  return {
+    setProperties() {}, setFillColor(...a) { pieno = col(a); }, setDrawColor(...a) { riga = col(a); }, setTextColor(...a) { testo = col(a); }, setLineWidth(w) { x.lineWidth = w; },
+    setFont(f, p) { peso = p; }, setFontSize(n) { corpo = n; }, getTextWidth(s) { car(); return x.measureText(s).width; },
+    rect(a, b, w, q, s) { x.beginPath(); x.rect(a, b, w, q); fa(s); }, circle(a, b, r, s) { ovale(a, b, r, r, s); }, ellipse: ovale,
+    roundedRect(a, b, w, q, r, r2, s) { r = Math.min(r, w / 2, q / 2); x.beginPath(); x.moveTo(a + r, b); x.arcTo(a + w, b, a + w, b + q, r); x.arcTo(a + w, b + q, a, b + q, r); x.arcTo(a, b + q, a, b, r); x.arcTo(a, b, a + w, b, r); x.closePath(); fa(s); },
+    lines([p], a, b) { x.beginPath(); x.moveTo(a, b); x.bezierCurveTo(a + p[0], b + p[1], a + p[2], b + p[3], a + p[4], b + p[5]); x.strokeStyle = riga; x.stroke(); },
+    addImage(u, t, a, b, w, q) { x.drawImage(IM[u], a, b, w, q); },
+    text(s, a, b, o) { car(); x.fillStyle = testo; x.textAlign = (o && o.align) || 'left'; x.fillText(s, a, b); },
+    output: () => new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('Immagine non riuscita')), 'image/png')) };
+}
 /* attrezzi comuni ai due fogli: testi che si adattano, adesivi, lucine, neve */
-function basePdf(l) {
-  const d = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', compress: true }), N = l.numeri || {}, W = 210, M = 13, R = [183, 28, 28], ORO = [255, 193, 7], BI = [255, 255, 255], GR = [115, 115, 115];
+function basePdf(l, tela) {
+  const d = tela || new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', compress: true }), N = l.numeri || {}, W = 210, M = 13, R = [183, 28, 28], ORO = [255, 193, 7], BI = [255, 255, 255], GR = [115, 115, 115];
   const natale = /natal|vigilia|feste|befana/i.test(l.nome) || String(l.data).slice(5, 7) === '12', A = window.ADESIVI;
   const pul = s => String(s || '').replace(/[’‘]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-').replace(/[^\x20-\x7e\xa0-\xff€]/g, '').replace(/\s+/g, ' ').trim();
   const font = (n, b, c) => { d.setFont('helvetica', b ? 'bold' : 'normal'); d.setFontSize(n); d.setTextColor(...(c || [35, 35, 35])); };
@@ -1270,8 +1289,8 @@ function basePdf(l) {
   return { d, N, W, M, R, ORO, BI, GR, natale, A, pul, font, testo, testo2, ad, tondo, COL, PAL, MED, lucine, neve, coriandoli };
 }
 /* locandina: i premi in palio, da appendere prima dell'estrazione */
-function creaLocandina(l) {
-  const { d, N, W, M, R, ORO, BI, GR, natale, A, pul, font, testo, testo2, ad, tondo, PAL, MED, lucine, neve, coriandoli } = basePdf(l);
+function creaLocandina(l, tela) {
+  const { d, N, W, M, R, ORO, BI, GR, natale, A, pul, font, testo, testo2, ad, tondo, PAL, MED, lucine, neve, coriandoli } = basePdf(l, tela);
   d.setProperties({ title: pul(l.nome) + ' - premi in palio' });
   const P = l.premi.filter(p => p.desc), n = P.length, esaurita = Object.keys(N).length >= 90, adesivi = (t, i, cx, cy, s, f) => { const a = adesiviPremio(t, i); if (a.length > 1) { const q = s * f; ad(a[0], cx - q * .95, cy - q / 2, q); ad(a[1], cx - q * .05, cy - q / 2, q); } else ad(a[0], cx - s / 2, cy - s / 2, s); };
   // fondo rosso con il titolo
@@ -1317,8 +1336,8 @@ function creaLocandina(l) {
   return d.output('blob');
 }
 /* risultato: premi, estratti, vincitori e tabellone */
-function creaPdf(l) {
-  const { d, N, W, M, R, ORO, BI, GR, natale, A, pul, font, testo, testo2, ad, tondo, PAL, MED, lucine, neve, coriandoli } = basePdf(l);
+function creaPdf(l, tela) {
+  const { d, N, W, M, R, ORO, BI, GR, natale, A, pul, font, testo, testo2, ad, tondo, PAL, MED, lucine, neve, coriandoli } = basePdf(l, tela);
   d.setProperties({ title: pul(l.nome) + ' - estrazione' });
   const P = l.premi, n = P.length;
   // testata
@@ -1375,21 +1394,21 @@ function creaPdf(l) {
   ad('camion', W - M - 15, 278, 15); testo(`Stampato il ${dIt(oggi())}`, W - M, 293.3, 40, 7, { c: GR, al: 'right' });
   return d.output('blob');
 }
-async function pdfEstrazione(id) {
+async function pdfEstrazione(id, png) {
   const l = S.lot.find(x => x.id === id); if (!l) return;
   if (!estrCompleta(l)) { const m = (l.premi || []).filter(p => !p.vincente).length; toast(`Manca${m === 1 ? ' 1 estratto' : 'no ' + m + ' estratti'}: il PDF si fa quando ci sono tutti`); return; }
-  daiPdf(l, 'Estrazione', creaPdf);
+  daiPdf(l, 'Estrazione', creaPdf, png);
 }
-function pdfLocandina(id) { const l = S.lot.find(x => x.id === id); if (l) daiPdf(l, 'Premi', creaLocandina); }
-async function daiPdf(l, tipo, crea) {
+function pdfLocandina(id, png) { const l = S.lot.find(x => x.id === id); if (l) daiPdf(l, 'Premi', creaLocandina, png); }
+async function daiPdf(l, tipo, crea, png) {
   try {
     await caricaPdf();
-    const f = new File([crea(l)], `${tipo} ${l.nome.replace(/[^\wÀ-ÿ -]/g, '').trim() || 'lotteria'} ${l.data}.pdf`, { type: 'application/pdf' });
-    if (matchMedia('(pointer:coarse)').matches && navigator.canShare && navigator.canShare({ files: [f] })) {   // telefono: salva, stampa o manda
+    const f = new File([await crea(l, png ? await telaA4() : null)], `${tipo} ${l.nome.replace(/[^\wÀ-ÿ -]/g, '').trim() || 'lotteria'} ${l.data}.${png ? 'png' : 'pdf'}`, { type: png ? 'image/png' : 'application/pdf' });
+    if (matchMedia('(pointer:coarse)').matches && !(png && /Android/.test(navigator.userAgent)) && navigator.canShare && navigator.canShare({ files: [f] })) {   // telefono: salva, stampa o manda. Su Android il PNG si scarica: il menu di condivisione non ha "salva immagine"
       try { await navigator.share({ files: [f] }); return; } catch (e) { if (e.name === 'AbortError') return; }
     }
     const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 60000); toast('📄 PDF scaricato');
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000); toast(png ? '🖼️ PNG scaricato' : '📄 PDF scaricato');
   } catch (e) { toast('⚠️ ' + e.message); }
 }
 /* --- vista a schermo intero (da proiettare / tablet al bar) --- */

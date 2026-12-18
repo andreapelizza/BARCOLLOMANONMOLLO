@@ -652,12 +652,12 @@ const SEDI = {
 };
 const TUTTE_SEDI = Object.values(SEDI).flat();
 const sede = n => (S.personale.find(p => p.nome === n) || {}).sede || '';
-/* Raggruppa per sede; la Centrale si divide in operativi e giornalieri. Dentro il gruppo: prima il turno B, poi gli altri turni, per qualifica */
+/* Raggruppa per sede; la Centrale si divide in operativi del turno B, operativi degli altri turni e giornalieri. Dentro il gruppo: prima il turno B, poi gli altri turni, per qualifica */
 function gruppi(L) {
   const G = new Map(), CENTR = SEDI['Sede centrale'][0], ord = p => { const i = TUTTE_SEDI.indexOf(p.sede); return (!p.sede ? 900 : i < 0 ? 800 : i * 2) + (p.sede === CENTR && giorn(p) ? 1 : 0); };
   const tOrd = p => giorn(p) || !p.turno || p.turno === TURNO ? '' : p.turno, rk = p => { const i = QUALIFICHE.indexOf(p.qualifica); return i < 0 ? 99 : i; };
   L.slice().sort((a, b) => ord(a) - ord(b) || (a.sede || '').localeCompare(b.sede || '') || tOrd(a).localeCompare(tOrd(b)) || rk(a) - rk(b) || a.nome.localeCompare(b.nome)).forEach(p => {
-    const k = !p.sede ? 'Sede da assegnare' : p.sede === CENTR ? CENTR + (giorn(p) ? ' · Giornalieri' : ' · Operativi') : p.sede;
+    const k = !p.sede ? 'Sede da assegnare' : p.sede === CENTR ? CENTR + (giorn(p) ? ' · Giornalieri (non operativi)' : ' · Operativi · ' + (tOrd(p) ? 'Altri turni' : 'Turno ' + TURNO)) : p.sede;
     if (!G.has(k)) G.set(k, []); G.get(k).push(p);
   });
   return [...G.entries()];

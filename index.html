@@ -1228,54 +1228,95 @@ async function salvaLot() {
 /* --- foglio A4 con premi, estratti, vincitori e tabellone --- */
 const estrCompleta = l => !!(l.ruota && l.data && (l.premi || []).length && l.premi.every(p => p.vincente));
 let libPdf = null;
-const caricaPdf = () => libPdf = libPdf || new Promise((ok, no) => {
-  if (window.jspdf) return ok();
-  const s = document.createElement('script'); s.src = 'lib/jspdf.umd.min.js'; s.onload = ok;
-  s.onerror = () => { libPdf = null; s.remove(); no(new Error('Serve la rete per preparare il PDF')); };
+const caricaJs = src => new Promise((ok, no) => {
+  const s = document.createElement('script'); s.src = src; s.onload = ok;
+  s.onerror = () => { s.remove(); no(new Error('Serve la rete per preparare il PDF')); };
   document.head.appendChild(s);
 });
+const caricaPdf = () => libPdf = libPdf || Promise.all([window.jspdf ? 0 : caricaJs('lib/jspdf.umd.min.js'), window.ADESIVI ? 0 : caricaJs('lib/adesivi.js')]).catch(e => { libPdf = null; throw e; });
+/* gli adesivi giusti per un premio, letti dalla descrizione (al massimo due) */
+function adesiviPremio(t, i) {
+  t = String(t || '').toLowerCase();
+  const a = [[/prosciutt|jam[oó]n|coscia|speck|culatello/, 'prosciutto'], [/salam|coppa|salsicc|cotechin|zampon|mortadell/, 'salame'], [/grana|parmigian|formagg|pecorin|caciott/, 'grana'],
+    [/bottigli|vino|spumant|prosecc|champagne|sangioves|liquor|amaro|grappa|olio/, 'bottiglia'], [/caff|colazion/, 'tazza']].filter(x => x[0].test(t)).map(x => x[1]).slice(0, 2);
+  return a.length ? a : [/ross/.test(t) ? 'rosso' : /blu|azzurr/.test(t) ? 'blu' : /verd/.test(t) ? 'verde' : ['rosso', 'blu', 'verde'][i % 3]];
+}
 function creaPdf(l) {
-  const d = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' }), N = l.numeri || {}, W = 210, M = 15, R = [183, 28, 28];
+  const d = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', compress: true }), N = l.numeri || {}, W = 210, M = 13, R = [183, 28, 28], ORO = [255, 193, 7], BI = [255, 255, 255], GR = [115, 115, 115];
+  const natale = /natal|vigilia|feste|befana/i.test(l.nome) || String(l.data).slice(5, 7) === '12', A = window.ADESIVI;
   const pul = s => String(s || '').replace(/[’‘]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-').replace(/[^\x20-\x7e\xa0-\xff€]/g, '').replace(/\s+/g, ' ').trim();
-  const font = (n, b, c) => { d.setFont('helvetica', b ? 'bold' : 'normal'); d.setFontSize(n); d.setTextColor(...(c || [25, 25, 25])); };
+  const font = (n, b, c) => { d.setFont('helvetica', b ? 'bold' : 'normal'); d.setFontSize(n); d.setTextColor(...(c || [35, 35, 35])); };
   // scrive su una riga sola: se non ci sta rimpicciolisce, non spezza i nomi
   const testo = (s, x, y, max, n, o = {}) => { s = pul(s); font(n, o.b, o.c); while (n > (o.min || 5) && d.getTextWidth(s) > max) d.setFontSize(n -= .25); d.text(s, x, y, { align: o.al || 'left' }); };
+  // come sopra, ma un testo lungo va su due righe intere invece di diventare minuscolo
+  const testo2 = (s, x, y, max, n, n2, o) => {
+    s = pul(s); font(n, o.b); if (d.getTextWidth(s) <= max * n / n2) return testo(s, x, y, max, n, o);
+    const p = s.split(' '); let k = 1, best = 1e9; font(n2, o.b);
+    for (let i = 1; i < p.length; i++) { const w = Math.max(d.getTextWidth(p.slice(0, i).join(' ')), d.getTextWidth(p.slice(i).join(' '))); if (w < best) { best = w; k = i; } }
+    const f = best > max ? n2 * max / best : n2;
+    testo(p.slice(0, k).join(' '), x, y - n2 * .2, max, f, o); testo(p.slice(k).join(' '), x, y + n2 * .2, max, f, o);
+  };
+  const ad = (k, x, y, s, rot) => d.addImage(A[k], 'PNG', x, y, s, s, k, 'FAST', rot || 0);
+  const tondo = (x, y, r, c) => { d.setFillColor(...c); d.circle(x, y, r, 'F'); };
   d.setProperties({ title: pul(l.nome) + ' - estrazione' });
-  d.setFillColor(...R); d.rect(0, 0, W, 34, 'F');
-  testo(l.nome, W / 2, 16, W - 2 * M, 25, { b: 1, c: [255, 255, 255], al: 'center' });
-  testo(`Estrazione del ${dIt(l.data)} - Ruota di ${l.ruota}`, W / 2, 26, W - 2 * M, 14, { c: [255, 255, 255], al: 'center' });
-  // numeri estratti
   const P = l.premi, n = P.length;
-  testo('NUMERI ESTRATTI', W / 2, 43, 100, 11, { b: 1, c: [110, 110, 110], al: 'center' });
+  // testata
+  d.setFillColor(...R); d.rect(0, 0, W, 47, 'F'); d.setFillColor(160, 20, 24); d.ellipse(W / 2, 47, 130, 17, 'F'); d.setFillColor(...BI); d.rect(0, 47, W, 18, 'F');
+  if (natale) {
+    [[47, 9, 6], [48, 33, 4], [159, 36, 4.5], [156, 8, 6], [103, 8, 4], [7, 41, 4], [199, 6, 5]].forEach(([x, y, s]) => ad('fiocco', x, y, s));
+    d.setDrawColor(90, 12, 14); d.setLineWidth(.5);                                        // filo di lucine
+    const COL = [ORO, [66, 165, 245], [102, 187, 106], [255, 112, 67], BI];
+    for (let k = 0; k < 7; k++) { const x = k * 30; d.lines([[6, 5, 24, 5, 30, 0]], x, 0); [[7.5, 2.8], [15, 3.75], [22.5, 2.8]].forEach(([q, y], j) => { d.setFillColor(60, 60, 60); d.rect(x + q - .6, y - .2, 1.2, 1.2, 'F'); d.setFillColor(...COL[(k * 3 + j) % 5]); d.ellipse(x + q, y + 2.3, 1.15, 1.7, 'F'); }); }
+    for (let k = 0; k <= 22; k++) tondo(k * 9.6, 50 + (k * 7 % 3) * .7, 6 + (k * 5 % 4) * .5, BI);       // neve
+    d.setFillColor(...BI); d.rect(0, 50, W, 16, 'F');
+    ad('albero', 5, 9, 40); ad('pupazzo', 165, 9, 40);
+  } else {
+    const COL = [ORO, [66, 165, 245], [102, 187, 106], [255, 112, 67], BI];
+    for (let k = 0; k < 90; k++) { const x = k * 37 % 207 + 2, y = k * 23 % 43 + 2; if (x < 45 || x > 165 || y < 11 || y > 41) tondo(x, y, .5 + k % 3 * .3, COL[k % 5]); }    // coriandoli
+    ad('quadrifoglio', 6, 7, 36); ad('coppa', 168, 7, 36);
+  }
+  testo2(l.nome, W / 2, 24, 112, 27, 17, { b: 1, c: BI, al: 'center' });
+  const sot = pul(`Estrazione del ${dIt(l.data)} - Ruota ${l.ruota === 'Nazionale' ? '' : 'di '}${l.ruota}`); font(12, 1); const sw = Math.min(112, d.getTextWidth(sot) + 10);
+  d.setFillColor(...ORO); d.roundedRect(W / 2 - sw / 2, 29.5, sw, 8.6, 4.3, 4.3, 'F'); testo(sot, W / 2, 35.4, sw - 8, 12, { b: 1, c: [90, 20, 10], al: 'center' });
+  // numeri estratti: palline
+  testo('I NUMERI ESTRATTI', W / 2, 55.5, 100, 12, { b: 1, c: R, al: 'center' });
+  const PAL = [R, [46, 125, 50], [21, 101, 192], [198, 120, 0], [123, 31, 162]];
   P.forEach((p, i) => {
-    const x = W / 2 + (i - (n - 1) / 2) * 27; d.setFillColor(...R); d.circle(x, 56, 9.5, 'F');
-    testo(p.vincente, x, 58.9, 18, 23, { b: 1, c: [255, 255, 255], al: 'center' }); testo(`${i + 1}°`, x, 70.5, 18, 10, { c: [110, 110, 110], al: 'center' });
+    const x = W / 2 + (i - (n - 1) / 2) * 28, y = 71;
+    if (natale) { d.setDrawColor(150, 110, 0); d.setLineWidth(.5); d.circle(x, y - 12.4, 1.3, 'S'); d.setFillColor(...ORO); d.roundedRect(x - 2.6, y - 11.6, 5.2, 3.4, .8, .8, 'F'); }
+    tondo(x, y, 9.8, PAL[i % 5]); tondo(x, y, 7.4, BI); testo(p.vincente, x, y + 2.9, 13, 22, { b: 1, al: 'center' });
+    testo(`${i + 1}° estratto`, x, y + 14.4, 25, 9, { b: 1, c: GR, al: 'center' });
   });
   // premi e vincitori
-  let y = 77; const c = [M, M + 14, M + 91, M + 110], h = 13;
-  d.setFillColor(235, 235, 235); d.rect(M, y, W - 2 * M, 8, 'F');
-  ['', 'Premio', 'N.', 'Vincitore'].forEach((t, i) => testo(t, c[i] + (i === 2 ? 7 : 2), y + 5.5, 60, 11, { b: 1, al: i === 2 ? 'center' : 'left' }));
-  y += 8;
+  let y = 89.5; const h = 14, MED = [[255, 193, 7], [176, 190, 197], [205, 127, 50]];
   P.forEach((p, i) => {
-    const w = N[p.vincente]; d.setDrawColor(205, 205, 205); d.setLineWidth(.2); d.line(M, y + h, W - M, y + h);
-    testo(`${i + 1}°`, c[0] + 3, y + 8.6, 11, 15, { b: 1, c: R });
-    testo(p.desc || 'Premio ' + (i + 1), c[1] + 2, y + 8.4, 75, 13, { min: 7 });
-    testo(p.vincente, c[2] + 7, y + 8.6, 16, 15, { b: 1, al: 'center' });
-    testo(w ? qTxt(w.nome) : 'Numero non venduto', c[3] + 2, y + 8.4, W - M - c[3] - 4, 13, { b: !!w, min: 7, c: w ? null : [130, 130, 130] });
+    const w = N[p.vincente], primo = i === 0, cy = y + (h - 1.6) / 2, st = adesiviPremio(p.desc, i);
+    d.setFillColor(...(primo ? [255, 243, 205] : i % 2 ? [253, 240, 240] : [240, 247, 241])); d.roundedRect(M, y, W - 2 * M, h - 1.6, 3, 3, 'F');
+    if (primo) { d.setDrawColor(...ORO); d.setLineWidth(.7); d.roundedRect(M, y, W - 2 * M, h - 1.6, 3, 3, 'S'); }
+    tondo(M + 8, cy, 4.9, MED[i] || [224, 224, 224]); testo(`${i + 1}°`, M + 8.3, cy + 1.75, 9, 13, { b: 1, al: 'center' });
+    if (st.length > 1) { ad(st[0], M + 14, y - .8, 14); ad(st[1], M + 25, y - .8, 14); } else ad(st[0], M + 18.5, y - 1.2, 15);
+    testo2(p.desc || 'Premio ' + (i + 1), M + 42, cy + 1.7, 63, 13, 10, {});
+    tondo(M + 113, cy, 5, PAL[i % 5]); testo(p.vincente, M + 113, cy + 1.85, 8.4, 14, { b: 1, c: BI, al: 'center' });
+    testo(w ? qTxt(w.nome) : 'Numero non venduto', M + 121, cy + 1.8, W - 2 * M - 121 - (primo && w ? 14 : 4), 14, { b: !!w, min: 7, c: w ? null : GR });
+    if (primo && w) ad('coppa', W - M - 13.5, y - .6, 13);
     y += h;
   });
   // tabellone: tutti i 90 numeri
-  y += 9; testo('TABELLONE', M, y, 100, 11, { b: 1, c: [110, 110, 110] });
+  y += 6; testo('IL TABELLONE', M, y, 100, 12, { b: 1, c: R });
   const vin = {}; P.forEach((p, i) => vin[p.vincente] = i + 1);
-  const venduti = Object.keys(N).length; testo(`${venduti} numeri venduti su 90`, W - M, y, 80, 10, { c: [110, 110, 110], al: 'right' });
-  y += 3; const cw = (W - 2 * M) / 9, ch = Math.min(12, (282 - y) / 10);
+  testo(`${Object.keys(N).length} numeri venduti su 90`, W - M, y, 80, 10, { c: GR, al: 'right' });
+  y += 2.5; const cw = (W - 2 * M) / 9, ch = Math.min(11.6, (280 - y) / 10);
   for (let k = 1; k <= 90; k++) {
-    const x = M + (k - 1) % 9 * cw, yy = y + Math.floor((k - 1) / 9) * ch, v = vin[k], bi = v ? [255, 255, 255] : null;
-    d.setDrawColor(170, 170, 170); d.setFillColor(...(v ? R : [255, 255, 255])); d.rect(x, yy, cw, ch, 'FD');
-    testo(k, x + 1.6, yy + 4.6, 10, 11, { b: 1, c: bi }); if (v) testo(`${v}° premio`, x + cw - 1.4, yy + 4.3, 11, 7, { b: 1, c: bi, al: 'right' });
-    if (N[k]) { const q = pul(N[k].nome), g = cognome(q), ini = q.slice(g.length).trim(); testo(g + (ini ? ' ' + ini[0] + '.' : ''), x + cw / 2, yy + ch - 2, cw - 2, 8, { c: bi, al: 'center' }); }
+    const r = Math.floor((k - 1) / 9), c = (k - 1) % 9, x = M + c * cw + .45, yy = y + r * ch + .45, v = vin[k], bi = v ? BI : null, a = cw - .9, b = ch - .9;
+    d.setFillColor(...(v ? PAL[(v - 1) % 5] : (r + c) % 2 ? [247, 247, 247] : [238, 238, 238])); d.roundedRect(x, yy, a, b, 1.4, 1.4, 'F');
+    testo(k, x + 1.5, yy + 4.2, 10, 11, { b: 1, c: bi || R }); if (v) testo(`${v}° premio`, x + a - 1.4, yy + 3.8, 11, 7, { b: 1, c: BI, al: 'right' });
+    if (N[k]) { const q = pul(N[k].nome), g = cognome(q), ini = q.slice(g.length).trim(); testo(g + (ini ? ' ' + ini[0] + '.' : ''), x + a / 2, yy + b - 1.7, a - 2, 8, { b: !!v, c: bi, al: 'center' }); }
   }
-  testo(`Stampato il ${dIt(oggi())} con Barcollo`, W / 2, 291, 180, 8, { c: [130, 130, 130], al: 'center' });
+  // piede
+  d.addImage(A.logo, 'PNG', M, 283, 9, 9, 'logo', 'FAST'); testo('BARCOLLO', M + 11, 287, 40, 10, { b: 1, c: R }); testo('Il bar del Turno ' + TURNO, M + 11, 290.8, 40, 8, { c: GR });
+  testo(natale ? 'Buone feste e complimenti ai vincitori!' : 'Complimenti ai vincitori!', W / 2, 289, 84, 13, { b: 1, c: R, al: 'center' });
+  if (natale) { font(13, 1); ad('agrifoglio', W / 2 - 54, 281.8, 11); ad('agrifoglio', W / 2 + 43, 281.8, 11); }
+  ad('camion', W - M - 15, 278, 15); testo(`Stampato il ${dIt(oggi())}`, W - M, 293.3, 40, 7, { c: GR, al: 'right' });
   return d.output('blob');
 }
 async function pdfEstrazione(id) {

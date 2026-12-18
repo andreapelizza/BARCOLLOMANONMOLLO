@@ -73,6 +73,8 @@ td.n,th.n{text-align:right}
 .warn{background:#4a1010;border:1px solid #ff5252;color:#ffcdd2;border-radius:10px;padding:10px 12px;margin-bottom:10px;font-weight:700;font-size:14px}
 tr.alert td{background:#2a1515}
 .card{background:var(--card);border-radius:var(--r);padding:14px;margin-bottom:12px}
+.rtit{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;min-height:32px;color:var(--mut);font-size:13px}.rtit b{color:var(--tx);font-size:15px}.rtit button{padding:6px 10px;font-size:13px}
+.rap{display:grid;grid-template-columns:repeat(auto-fit,minmax(50px,1fr));gap:6px}.rap button{position:relative;padding:8px 2px;min-width:0}.rap span{display:block;font-size:24px;line-height:1.2}.rap small{font-size:11px;color:var(--mut);white-space:nowrap}.rap .on{outline:2px solid var(--ok)}.rap i{position:absolute;top:-6px;right:-3px;background:var(--ok);color:#fff;font-style:normal;font-weight:700;font-size:13px;min-width:22px;height:22px;line-height:22px;border-radius:11px}
 .pieg{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;padding:4px 0;margin:0;text-align:left;color:var(--mut);font-size:15px;font-weight:700}.pieg span{flex:1;text-transform:uppercase;letter-spacing:1px}.pieg b{font-size:15px;white-space:nowrap}.pieg i{font-style:normal;font-size:20px;color:var(--tx)}
 .card h3{margin:0 0 10px;font-size:15px;color:var(--mut);text-transform:uppercase;letter-spacing:1px}
 label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
@@ -175,6 +177,7 @@ tr.pers{cursor:pointer}
       <input class="s1" id="cerca" placeholder="🔍 Cerca nome…" oninput="renderBanco()">
       <select class="s1" id="fSede" onchange="renderBanco()" style="display:none;flex:0 0 42%"></select>
     </div>
+    <div class="card" id="rapida" style="display:none;margin-top:10px"></div>
     <div class="grid" id="grid"></div>
   </section>
 
@@ -380,7 +383,10 @@ tr.pers{cursor:pointer}
     <h2 id="pNome"></h2>
     <div class="sub" id="pSub"></div>
     <div id="pVoci"></div>
-    <button class="ins" id="pIns" onclick="inserisci()" disabled>Seleziona le consumazioni</button>
+    <div class="row" style="align-items:stretch">
+      <button class="ins" id="pIns" style="flex:1;width:auto" onclick="inserisci()" disabled>Seleziona le consumazioni</button>
+      <button class="ins" id="pPaga" style="flex:1;width:auto;display:none" onclick="inserisci(true)"></button>
+    </div>
     <div class="tot"><span>Oggi</span><span id="pTot">0 €</span></div>
     <div class="tot" style="border:0;padding-top:0"><span>Saldo conto</span><span id="pSaldo">0 €</span></div>
     <label>Versamento (salda il debito o lascia credito)</label>
@@ -685,6 +691,7 @@ const rank = n => { const i = QUALIFICHE.indexOf(qual(n)); return i < 0 ? 99 : i
 const perGrado = (a, b) => rank(a) - rank(b) || a.localeCompare(b);
 const qTag = n => qual(n) ? `<span class="q">${esc(qual(n))}</span>` : '';
 const qTxt = n => (qual(n) ? qual(n) + ' ' : '') + n;
+const opzNomi = () => S.personale.map(p => p.nome).sort(perGrado).map(n => `<option value="${esc(n)}">${esc(qual(n))}</option>`).join('');
 const prezzo = v => (S.listino.find(l => l.voce === v) || {}).prezzo || 0;
 const emoji = v => v === 'Lotteria' ? '🎟️' : (S.listino.find(l => l.voce === v) || {}).emoji || '•';
 function totNome(agg, n) { return Object.entries(agg[n] || {}).reduce((s, [v, q]) => s + q * prezzo(v), 0); }
@@ -759,11 +766,13 @@ function piu(voce, d) {
   renderPersona();
 }
 const bozzaTot = () => Object.entries(S.bozza).reduce((s, [v, q]) => s + q * prezzo(v), 0);
-async function inserisci() {
+async function inserisci(paga) {
   const voci = Object.entries(S.bozza).filter(([, q]) => q);
   if (!voci.length || !S.cur) return;
   const nome = S.cur, prima = stato().saldi[nome] || 0;
+  const pago = paga ? r2(bozzaTot()) : 0;
   voci.forEach(([voce, qta]) => accoda({ tipo: 'mov', nome, voce, qta }, true));
+  if (pago > 0) accoda({ tipo: 'pag', nome, importo: pago }, true);
   S.bozza = {};
   const dopo = stato().saldi[nome] || 0;
   chiudi(); render();
@@ -773,7 +782,7 @@ async function inserisci() {
   }
   await flush();
   if (!oltre(prima) && oltre(dopo)) return;
-  toast(S.queue.length ? '💾 Salvato sul telefono, invio appena c\'è rete' : `✅ Inserito per ${nome}`);
+  toast(S.queue.length ? '💾 Salvato sul telefono, invio appena c\'è rete' : pago > 0 ? `💵 ${nome}: ${eur(pago)} pagati` : `✅ Inserito per ${nome}`);
 }
 function chiudiPersona() {
   const n = Object.keys(S.bozza).length;
@@ -806,7 +815,7 @@ function vai(v) {
   if (v === 'lot') caricaLotterie();
   renderSel();
   if (v === 'gest') apriGest();
-  if (v === 'set') { $('sUrl').value = S.cfg.url; $('sBar').value = chiSegna(); $('dlIo').innerHTML = S.personale.map(p => `<option value="${esc(p.nome)}">`).join(''); $('sSoglia').value = soglia(); renderQ(); }
+  if (v === 'set') { $('sUrl').value = S.cfg.url; $('sBar').value = chiSegna(); $('dlIo').innerHTML = opzNomi(); $('sSoglia').value = soglia(); renderQ(); }
 }
 function chiudi() { document.querySelectorAll('.ov').forEach(o => o.classList.remove('on')); S.cur = null; S.bozza = {}; $('pAsk').classList.remove('on'); }
 
@@ -818,7 +827,36 @@ function renderQ() {
   $('qn').textContent = S.queue.length ? S.queue.length + ' in coda' : '';
   if ($('qInfo')) $('qInfo').textContent = S.queue.length ? S.queue.length + ' operazioni da inviare' : 'Tutto sincronizzato';
 }
+/* --- Paga subito: chi prende, paga e va. Consumazione e incasso insieme, sul nome "Al banco", che resta sempre in pari --- */
+const BANCO = 'Al banco';
+S.rap = {}; S.rapUlt = null;
+const rapTot = r => r2(Object.entries(r).reduce((s, [v, q]) => s + q * prezzo(v), 0));
+const rapTxt = r => Object.entries(r).map(([v, q]) => emoji(v) + (q > 1 ? '×' + q : '')).join(' ');
+function renderRapida() {
+  const c = $('rapida'), t = rapTot(S.rap), u = S.rapUlt; c.style.display = liv() && S.cfg.url && S.listino.length ? '' : 'none';
+  c.innerHTML = `<div class="rtit"><b>⚡ Paga subito</b>${t ? '<button id="rapX">Svuota</button>' : u ? `<span>${rapTxt(u.voci)} ${eur(u.tot)} <button id="rapAnn">↩️ Annulla</button></span>` : '<span>prende, paga e va</span>'}</div>
+    <div class="rap">${S.listino.map(l => `<button data-r="${esc(l.voce)}" aria-label="${esc(l.voce)}" class="${S.rap[l.voce] ? 'on' : ''}"><span>${esc(l.emoji)}</span><small>${eur(l.prezzo)}</small>${S.rap[l.voce] ? `<i>${S.rap[l.voce]}</i>` : ''}</button>`).join('')}</div>` +
+    (t ? `<button class="g" id="rapVai" style="width:100%;margin-top:10px;font-size:18px">💵 Incassa ${eur(t)}</button>` : '');
+  c.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { vibra(); S.rap[b.dataset.r] = (S.rap[b.dataset.r] || 0) + 1; renderRapida(); });
+  if (t) { $('rapVai').onclick = incassaRapida; $('rapX').onclick = () => { S.rap = {}; renderRapida(); }; }
+  else if (u) $('rapAnn').onclick = annullaRapida;
+}
+function scriviRapida(voci, tot, segno) {
+  Object.entries(voci).forEach(([voce, q]) => accoda({ tipo: 'mov', nome: BANCO, voce, qta: segno * q }, true));
+  accoda({ tipo: 'pag', nome: BANCO, importo: segno * tot }, true);
+}
+async function incassaRapida() {
+  const voci = S.rap, tot = rapTot(voci); if (!(tot > 0)) return;
+  S.rap = {}; S.rapUlt = { voci, tot }; scriviRapida(voci, tot, 1); render();
+  await flush(); toast(S.queue.length ? '💾 Salvato sul telefono, invio appena c\'è rete' : `💵 Incassati ${eur(tot)}`);
+}
+async function annullaRapida() {
+  const u = S.rapUlt; if (!u) return;
+  S.rapUlt = null; scriviRapida(u.voci, u.tot, -1); render();
+  await flush(); toast(`↩️ Annullati ${eur(u.tot)}`);
+}
 function renderBanco() {
+  renderRapida();
   const { agg, saldi } = stato();
   const f = $('cerca').value.trim().toLowerCase();
   const inUso = [...new Set(S.personale.map(p => p.sede).filter(Boolean))].sort((a, b) => TUTTE_SEDI.indexOf(a) - TUTTE_SEDI.indexOf(b)), fs0 = $('fSede').value;
@@ -828,6 +866,7 @@ function renderBanco() {
   const nomi = new Map();
   S.personale.forEach(p => nomi.set(p.nome, 1));
   Object.keys(agg).forEach(n => nomi.set(n, 1));     // chi ha consumato appare sempre
+  nomi.delete(BANCO);
   if (!liv()) { nomi.clear(); if (S.io) nomi.set(S.io.nome, 1); }
   const lista = [...nomi.keys()].filter(n => (!f || n.toLowerCase().includes(f)) && (!fs || sede(n) === fs))
     .sort(perGrado);
@@ -858,7 +897,10 @@ function renderPersona() {
   $('pTot').textContent = eur(t + bozzaTot());
   const nb = Object.values(S.bozza).reduce((s, q) => s + Math.abs(q), 0), bt = bozzaTot();
   $('pIns').disabled = !nb;
-  $('pIns').textContent = nb ? `✅ Inserisci ${nb} consumazion${nb > 1 ? 'i' : 'e'} (${bt >= 0 ? '+' : '−'}${eur(Math.abs(bt))})` : 'Seleziona le consumazioni';
+const nb1 = s => s.replace(/\s(?=€)/g, '\u00a0');
+  $('pIns').textContent = !nb ? 'Seleziona le consumazioni' : nb1(r2(bt) > 0 ? `📒 Sul conto ${eur(bt)}` : `✅ Inserisci ${nb} consumazion${nb > 1 ? 'i' : 'e'} (${bt >= 0 ? '+' : '−'}${eur(Math.abs(bt))})`);
+  $('pIns').style.background = r2(bt) > 0 ? '#a35a00' : '';
+  $('pPaga').style.display = r2(bt) > 0 ? '' : 'none'; $('pPaga').textContent = nb1(`💵 Paga subito ${eur(bt)}`);
   $('pSaldo').innerHTML = saldoHtml(sd);
   $('pImp').placeholder = sd < 0 ? 'Per saldare: ' + eur(-sd) : '€';
 }
@@ -888,7 +930,7 @@ function renderCassa() {
   $('cassaCard').innerHTML = `<h3>💰 Fondo cassa</h3><div class="sub" style="margin:0">In cassa</div><div class="big" ${c.saldo < 0 ? 'style="color:#ff5252"' : ''}>${eur(c.saldo)}</div>
     <div class="sub" style="margin:6px 0 12px">Fondo ${eur(c.fondo)} · versamenti ${eur(c.versamenti)} · prelievi ${eur(c.prelievi)}${c.conteggi ? ` · differenze di conta ${eur(c.conteggi)}` : ''}</div>
     <div class="row"><button class="p" style="flex:1" onclick="apriCassa('prelievo')">− Prelievo</button><button class="g" style="flex:1" onclick="apriCassa('fondo')">+ Fondo</button><button onclick="apriCassa('conteggio')">🧮 Conta</button></div>` +
-    (L.length ? `<table style="margin-top:12px">${L.map(m => `<tr><td>${(TIPI_CASSA[m.tipo] || {}).ic || ''} ${esc(m.motivo || { fondo: 'Fondo cassa', conteggio: 'Conteggio', prelievo: 'Prelievo' }[m.tipo] || m.tipo)}<br><small style="color:var(--mut)">${esc(m.quando)}${m.chi ? ' · ' + esc(m.chi) : ''}</small></td><td class="n" style="white-space:nowrap"><span class="${m.importo < 0 ? 'neg' : 'pos'}">${m.importo < 0 ? '−' : '+'}${eur(Math.abs(m.importo))}</span></td></tr>`).join('')}</table>` : '') +
+    (L.length ? `<table style="margin-top:12px">${L.map(m => `<tr><td>${(TIPI_CASSA[m.tipo] || {}).ic || ''} ${esc(m.motivo || { fondo: 'Fondo cassa', conteggio: 'Conteggio', prelievo: 'Prelievo' }[m.tipo] || m.tipo)}<br><small style="color:var(--mut)">${esc(m.quando)}${m.chi ? ' · ' + qTag(m.chi) + esc(m.chi) : ''}</small></td><td class="n" style="white-space:nowrap"><span class="${m.importo < 0 ? 'neg' : 'pos'}">${m.importo < 0 ? '−' : '+'}${eur(Math.abs(m.importo))}</span></td></tr>`).join('')}</table>` : '') +
     (c.ultimi.length > 5 ? `<button style="width:100%;margin-top:8px" onclick="S.cassaTutti=!S.cassaTutti;renderCassa()">${S.cassaTutti ? 'Mostra meno' : 'Mostra tutti i movimenti'}</button>` : '');
 }
 function apriCassa(tipo) {
@@ -937,7 +979,7 @@ async function caricaReport() {
     if (!nomi.length) { $('rep').innerHTML = '<div class="empty">Nessun dato nel mese</div>'; return; }
     let T = 0, P = 0; const tv = {};
     nomi.forEach(n => { T += report[n].dovuto; P += report[n].pagato; Object.entries(report[n].voci).forEach(([v, q]) => tv[v] = (tv[v] || 0) + q); });
-    const caff = nomi.map(n => [n, report[n].voci['Caffè'] || 0]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    const caff = nomi.filter(n => n !== BANCO).map(n => [n, report[n].voci['Caffè'] || 0]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 5);
     const mx = caff.length ? caff[0][1] : 1, med = ['🥇', '🥈', '🥉', '4°', '5°'];
     $('rep').innerHTML =
       `<div class="card"><h3>Mese</h3><div class="row" style="justify-content:space-between"><div><div class="sub" style="margin:0">Consumato</div><div class="big">${eur(T)}</div></div><div><div class="sub" style="margin:0">Versato</div><div class="big" style="color:var(--ok)">${eur(P)}</div></div></div>
@@ -1024,13 +1066,13 @@ function borHtml() {
     ${borTot()}
     ${nomi.length ? `<table>${nomi.map(n => `<tr class="pers" data-b="${esc(n)}"><td>${qTag(n)}${esc(n)}</td><td class="n">${saldoHtml2(B[n].saldo)}</td></tr>`).join('')}</table>` : '<div class="empty">Nessun movimento</div>'}
     <div class="row s1" style="margin-top:12px"><input id="bNuovo" list="dlBor" placeholder="Altro nome da ricaricare" autocomplete="off"><button onclick="const n=$('bNuovo').value.trim().replace(/\\s+/g,' ');if(n)apriBor(n)">Apri</button></div>
-    <datalist id="dlBor">${S.personale.map(p => `<option value="${esc(p.nome)}">`).join('')}</datalist>
+    <datalist id="dlBor">${opzNomi()}</datalist>
     <button class="p s1" style="width:100%;margin-top:8px" onclick="condividiBor()">📤 Condividi chi deve versare</button></div>`);
 }
 /* quanto è arrivato, a chi, e quanto è finito sul conto del bar */
 function borTot() {
   const T = ((S.bor || {}).totali || []).slice().sort((a, b) => b.tot - a.tot);
-  return T.length ? `<div class="sub" style="margin:8px 0 12px">${T.map(x => `${esc(METBOR[x.metodo] || 'altro')}${x.a ? ' a ' + esc(x.a) : ''}: <b>${eur(x.tot)}</b>`).join('<br>')}</div>` : '';
+  return T.length ? `<div class="sub" style="margin:8px 0 12px">${T.map(x => `${esc(METBOR[x.metodo] || 'altro')}${x.a ? ' a ' + qTag(x.a) + esc(x.a) : ''}: <b>${eur(x.tot)}</b>`).join('<br>')}</div>` : '';
 }
 const saldoHtml2 = s => s < 0 ? `<span class="neg">deve ${eur(-s)}</span>` : s > 0 ? `<span class="pos">credito ${eur(s)}</span>` : '<span class="zero">in pari</span>';   // senza la soglia del bar
 function apriBor(n) {
@@ -1042,13 +1084,13 @@ function renderBor() {
   $('bNome').innerHTML = '👛 ' + qTag(S.borCur) + esc(S.borCur);
   $('bSaldo').innerHTML = saldoHtml2(b.saldo);
   $('bImp').placeholder = b.saldo < 0 ? 'Per saldare: ' + eur(-b.saldo) : '€';
-  const ric = [...S.personale].sort((x, y) => !!y.ruolo - !!x.ruolo || x.nome.localeCompare(y.nome)), di = S.io && !S.io.ruolo ? '' : chiSono() || S.ricev;   // chi incassa sono io, salvo cambiarlo; chi salda da solo lo sceglie
-  $('bA').innerHTML = '<option value="">— non indicato —</option>' + ric.map(p => `<option value="${esc(p.nome)}" ${p.nome === di ? 'selected' : ''}>${esc(p.nome)}${p.nome === chiSono() ? ' (io)' : ''}</option>`).join('');
+  const ric = [...S.personale].sort((x, y) => !!y.ruolo - !!x.ruolo || perGrado(x.nome, y.nome)), di = S.io && !S.io.ruolo ? '' : chiSono() || S.ricev;   // chi incassa sono io, salvo cambiarlo; chi salda da solo lo sceglie
+  $('bA').innerHTML = '<option value="">— non indicato —</option>' + ric.map(p => `<option value="${esc(p.nome)}" ${p.nome === di ? 'selected' : ''}>${esc(qTxt(p.nome))}${p.nome === chiSono() ? ' (io)' : ''}</option>`).join('');
   aggBorBar(b.saldo);
   const mov = ((S.bor || {}).ultimi || []).filter(m => m.nome === S.borCur);
   $('bDett').innerHTML = `<div class="sub">Numeri ${eur(b.add)} · versati ${eur(b.vers)}</div>` +
     Object.entries(per).map(([l, a]) => `<div style="margin-bottom:8px"><b>${esc(l)}</b><br>${esc(a.join(', '))}</div>`).join('') +
-    mov.map(m => `<div class="sub" style="margin:0 0 4px">${esc(m.quando)} · ${eur(m.importo)} ${esc(METBOR[m.metodo] || m.metodo)}${m.a ? ' a ' + esc(m.a) : ''}${m.barista ? ' · ' + esc(m.barista) : ''}</div>`).join('');
+    mov.map(m => `<div class="sub" style="margin:0 0 4px">${esc(m.quando)} · ${eur(m.importo)} ${esc(METBOR[m.metodo] || m.metodo)}${m.a ? ' a ' + qTag(m.a) + esc(m.a) : ''}${m.barista ? ' · segnato da ' + qTag(m.barista) + esc(m.barista) : ''}</div>`).join('');
 }
 const METBOR = { satispay: '📱 Satispay', contanti: '💵 contanti', reso: 'reso o correzione', 'al bar': '☕ passati al credito del bar', 'conto bar': '☕ sul conto del bar' };
 async function versaBor(segno, metodo) {
@@ -1463,7 +1505,7 @@ function apriSel() {
   $('nmTit').textContent = nums.length > 1 ? `${nums.length} numeri` : 'Numero ' + nums[0];
   $('nmSub').innerHTML = nums.map(n => `<b>${n}</b>${N[n] ? ' (' + esc(N[n].nome) + ')' : ''}`).join(' · ');
   $('nmNome').value = nomi.length === 1 && occ.length === nums.length ? nomi[0] : '';
-  $('dlNomi').innerHTML = S.personale.map(p => p.nome).sort(perGrado).map(n => `<option value="${esc(n)}">${esc(qual(n))}</option>`).join('');
+  $('dlNomi').innerHTML = opzNomi();
   $('nmRecenti').innerHTML = S.recenti.slice(0, 6).map(n => `<button data-n="${esc(n)}">${esc(n)}</button>`).join('');
   $('nmRecenti').querySelectorAll('button').forEach(b => b.onclick = () => { $('nmNome').value = b.dataset.n; });
   $('nmLibera').style.display = occ.length ? 'block' : 'none';

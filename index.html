@@ -140,6 +140,12 @@ tr.pers{cursor:pointer}
 .gtabs{display:flex;gap:6px;margin-bottom:12px}
 .gtabs button{flex:1}.gtabs button.on{background:var(--red)}
 .grow{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:12px;padding:12px;margin-bottom:6px;cursor:pointer}
+.l0 .s1,.l0 .s2,.l1 .s2,.dentro .sBarBox{display:none!important}
+.gh{grid-column:1/-1;font-size:13px;font-weight:800;color:var(--amb);text-transform:uppercase;letter-spacing:1px;margin:10px 2px 0}
+.gh small{color:var(--mut);font-weight:600}
+.tt{display:inline-block;font-size:10px;font-weight:800;background:#1a3a52;color:#90caf9;border-radius:4px;padding:1px 5px;margin-left:5px;vertical-align:2px}
+#ovLog{position:fixed;inset:0;z-index:60;background:var(--bg);display:none;overflow:auto;padding:calc(40px + env(safe-area-inset-top)) 20px 30px}
+#ovLog.on{display:block}#ovLog>div{max-width:420px;margin:0 auto}#ovLog h1{text-align:center;letter-spacing:3px;margin:0 0 6px}#ovLog h1 span{color:var(--red)}
 .grow.ck{outline:2px solid var(--amb);outline-offset:-2px}
 .grow .nm{flex:1;font-weight:600}.grow.off{opacity:.45}.grow small{color:var(--mut)}
 .sw{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:15px}
@@ -158,8 +164,8 @@ tr.pers{cursor:pointer}
   <!-- BANCO -->
   <section class="view on" id="v-banco">
     <div class="row">
-      <input id="cerca" placeholder="🔍 Cerca nome…" oninput="renderBanco()">
-      <select id="fSede" onchange="renderBanco()" style="display:none;flex:0 0 42%"></select>
+      <input class="s1" id="cerca" placeholder="🔍 Cerca nome…" oninput="renderBanco()">
+      <select class="s1" id="fSede" onchange="renderBanco()" style="display:none;flex:0 0 42%"></select>
     </div>
     <div class="grid" id="grid"></div>
   </section>
@@ -175,7 +181,7 @@ tr.pers{cursor:pointer}
       </div>
     </div>
     <div class="card" id="contoTab"></div>
-    <div class="row">
+    <div class="row s1">
       <button class="p" style="flex:1" onclick="condividi()">📤 Condividi lista debiti</button>
     </div>
   </section>
@@ -201,19 +207,20 @@ tr.pers{cursor:pointer}
       <div class="row"><input id="gPinIn" type="password" inputmode="numeric" placeholder="PIN"><button class="p" onclick="entraGest()">Entra</button></div>
     </div>
     <div id="gBody" style="display:none">
-      <div class="gtabs"><button data-g="per" class="on">👥 Personale</button><button data-g="lis">☕ Listino</button><button data-g="pin">🔒 PIN</button></div>
+      <div class="gtabs"><button data-g="per" class="on">👥 Personale</button><button data-g="lis">☕ Listino</button><button data-g="pin">🔑 Accessi</button></div>
       <div id="gCont"></div>
     </div>
   </section>
 
   <!-- IMPOSTAZIONI -->
   <section class="view" id="v-set">
-    <div class="card">
+    <div class="card" id="ioCard"></div>
+    <div class="card s2">
       <h3>Impostazioni</h3>
       <label>URL Web App (Apps Script /exec)</label>
       <input id="sUrl" placeholder="https://script.google.com/macros/s/…/exec">
-      <label>Nome barista (questo dispositivo)</label>
-      <input id="sBar" placeholder="Es. Pel">
+      <div class="sBarBox"><label>Nome barista (questo dispositivo)</label>
+      <input id="sBar" placeholder="Es. Pel"></div>
       <label>⚠️ Soglia alert debito (€) — uguale per tutti i telefoni</label>
       <input id="sSoglia" type="number" inputmode="decimal" step="1" placeholder="20">
       <div class="row" style="margin-top:14px">
@@ -221,7 +228,7 @@ tr.pers{cursor:pointer}
         <button onclick="testConn()">Test</button>
       </div>
     </div>
-    <button class="p" style="width:100%;margin-bottom:12px;padding:16px" onclick="vai('gest')">🔧 Gestione personale e listino</button>
+    <button class="p s2" style="width:100%;margin-bottom:12px;padding:16px" onclick="vai('gest')">🔧 Gestione personale e listino</button>
     <div class="card">
       <h3>Coda offline</h3>
       <div id="qInfo" class="sub"></div>
@@ -257,7 +264,7 @@ tr.pers{cursor:pointer}
       <label><input type="checkbox" id="lChiusa" style="width:auto;margin-right:6px">Lotteria chiusa (archiviata)</label>
     </div>
     <button class="p" style="width:100%;margin-top:16px" onclick="salvaLot()">Salva</button>
-    <div id="lDelBox" style="display:none;margin-top:14px;border-top:1px solid #333;padding-top:12px">
+    <div id="lDelBox" class="s2" style="display:none;margin-top:14px;border-top:1px solid #333;padding-top:12px">
       <button id="lDel" style="width:100%;background:#3a1010;color:#ff8a80" onclick="eliminaLot()">🗑 Elimina lotteria</button>
     </div>
     <button style="width:100%;margin-top:8px" onclick="chiudi()">Annulla</button>
@@ -272,7 +279,7 @@ tr.pers{cursor:pointer}
     <label>Nominativo</label>
     <input id="nmNome" list="dlNomi" placeholder="Scegli o scrivi un nome" autocomplete="off">
     <datalist id="dlNomi"></datalist>
-    <div class="qn" id="nmRecenti"></div>
+    <div class="qn s1" id="nmRecenti"></div>
     <label>Incassato</label>
     <div class="chips" id="nmInc">
       <button data-i="si" class="si">✅ Sì</button>
@@ -281,7 +288,7 @@ tr.pers{cursor:pointer}
       <button data-i="conto" class="conto">👛 Borsellino</button>
       <button data-i="mantieni" class="mantieni" id="nmMant" style="grid-column:1/-1">↔️ Lascia i pagamenti come sono</button>
     </div>
-    <div id="nmDaBox" style="display:none">
+    <div id="nmDaBox" class="s1" style="display:none">
       <label>Addebita a (solo se paga un'altra persona)</label>
       <input id="nmDa" list="dlNomi" placeholder="Vuoto = stesso nominativo" autocomplete="off">
     </div>
@@ -304,7 +311,7 @@ tr.pers{cursor:pointer}
       <button class="g bv" style="flex:1" onclick="versaBor(1,'contanti')">Versa contanti</button>
       <button class="bv" style="flex:1;background:#4a2c8f" onclick="versaBor(1,'satispay')">Versa Satispay</button>
     </div>
-    <button class="bv" style="width:100%;margin-top:8px" onclick="versaBor(-1,'reso')">Rendi o correggi (toglie dal saldo)</button>
+    <button class="bv s1" style="width:100%;margin-top:8px" onclick="versaBor(-1,'reso')">Rendi o correggi (toglie dal saldo)</button>
     <button class="bv" id="bBar" style="width:100%;margin-top:8px" onclick="borAlBar()">☕ Aggiungi al credito del bar</button>
     <div class="sub" id="bBarNota" style="margin:6px 0 0"></div>
     <button style="width:100%;margin-top:8px" onclick="chiudi()">Chiudi</button>
@@ -322,6 +329,8 @@ tr.pers{cursor:pointer}
     <select id="gpQual"></select>
     <label>Sede di servizio</label>
     <select id="gpSede"></select>
+    <div class="row"><div style="flex:1"><label>Servizio</label><select id="gpServ"><option value="">Operativo</option><option>Giornaliero</option></select></div>
+    <div style="flex:1"><label>Turno</label><select id="gpTurno"><option>A</option><option>B</option><option>C</option><option>D</option></select></div></div>
     <label class="sw"><input type="checkbox" id="gpAtt">Attivo (compare al banco e in lotteria)</label>
     <button class="ins" onclick="salvaGP()">✅ Salva</button>
     <div id="gpUni" style="margin-top:16px;border-top:1px solid #333;padding-top:8px">
@@ -402,6 +411,20 @@ tr.pers{cursor:pointer}
   <div id="fsGrid"></div>
 </div>
 
+<!-- Login -->
+<div id="ovLog"><div>
+  <h1>BAR<span>COLLO</span></h1>
+  <div class="sub" style="text-align:center" id="lgTxt"></div>
+  <label>Cognome e nome</label><input id="lgChi" placeholder="Es. Rossi Mario" autocomplete="username">
+  <div id="lgCodBox"><label>Codice ricevuto</label><input id="lgCod" maxlength="6" autocomplete="one-time-code" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:4px"></div>
+  <label id="lgPinL">PIN</label><input id="lgPin" type="password" inputmode="numeric" maxlength="8" autocomplete="current-password">
+  <div id="lgPin2Box"><label>Ripeti il PIN</label><input id="lgPin2" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password"></div>
+  <button class="ins" id="lgVai" onclick="entraIo()">Entra</button>
+  <button style="width:100%;margin-top:12px" id="lgCambia" onclick="modoLogin(!S.primo)"></button>
+  <button style="width:100%;margin-top:8px" id="lgAnn" onclick="$('ovLog').classList.remove('on')">Annulla</button>
+  <div class="sub" style="margin-top:16px;text-align:center">PIN dimenticato? Chiedi un codice nuovo a chi gestisce Barcollo.</div>
+</div></div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -431,6 +454,52 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('on'), 1800); }
 function dot(s) { $('dot').className = 'dot ' + s; }
 function vibra() { try { navigator.vibrate && navigator.vibrate(15); } catch (e) {} }
+
+/* ---------- Chi sono: livello 0 = solo le mie cose, 1 = barista, 2 = gestione. Login spento = tutto aperto ---------- */
+S.token = LS.get('token', ''); S.io = LS.get('io', null); S.login = LS.get('login', false);
+const liv = () => !S.login ? 2 : S.io ? ({ barista: 1, gestione: 2 })[S.io.ruolo] || 0 : 0;
+const NOMI_RUOLO = { '': 'personale', barista: 'barista', gestione: 'gestione' };
+function applicaRuolo() { document.body.classList.remove('l0', 'l1', 'l2'); document.body.classList.add('l' + liv()); document.body.classList.toggle('dentro', !!S.io); }
+function salvaIo(token, io) {
+  const prima = JSON.stringify(S.io) + liv();
+  S.token = token || ''; S.io = io || null; LS.set('token', S.token); LS.set('io', S.io); applicaRuolo();
+  if (prima !== JSON.stringify(S.io) + liv()) renderIo();
+}
+function renderIo() {
+  $('ioCard').innerHTML = S.io ? `<h3>Accesso</h3><div class="row"><div style="flex:1"><b>👤 ${esc(S.io.nome)}</b><div class="sub" style="margin:2px 0 0">${NOMI_RUOLO[S.io.ruolo] || ''}</div></div><button onclick="esciIo()">Esci</button></div>`
+    : `<h3>Accesso</h3><div class="sub">Per ora l'app è aperta a tutti. Se hai già il codice puoi entrare con il tuo nome.</div><button class="p" style="width:100%" onclick="mostraLogin()">🔑 Entra</button>`;
+}
+function modoLogin(primo) {
+  S.primo = primo;
+  ['lgCodBox', 'lgPin2Box'].forEach(i => $(i).style.display = primo ? 'block' : 'none');
+  $('lgPinL').textContent = primo ? 'Scegli un PIN (da 4 a 8 cifre)' : 'PIN';
+  $('lgTxt').textContent = primo ? 'Primo accesso: usa il codice che ti hanno dato' : 'Entra con il tuo nome';
+  $('lgCambia').textContent = primo ? 'Ho già il PIN' : 'Primo accesso: ho un codice';
+}
+function mostraLogin() {
+  if ($('ovLog').classList.contains('on')) return;
+  modoLogin(false); $('lgPin').value = $('lgPin2').value = $('lgCod').value = '';
+  $('lgAnn').style.display = S.login ? 'none' : 'block'; $('ovLog').classList.add('on');
+}
+async function entraIo() {
+  const chi = $('lgChi').value.trim(), pin = $('lgPin').value.trim(), codice = $('lgCod').value.trim();
+  if (!chi || !pin || (S.primo && !codice)) { toast('Compila tutti i campi'); return; }
+  if (S.primo && pin !== $('lgPin2').value.trim()) { toast('I due PIN sono diversi'); return; }
+  $('lgVai').disabled = true;
+  try {
+    const j = await post(Object.assign({ action: 'entra', chi, pin }, S.primo ? { codice } : {}));
+    salvaIo(j.token, j.io); $('ovLog').classList.remove('on'); $('lgPin').value = $('lgPin2').value = $('lgCod').value = '';
+    S.agg = {}; S.pag = {}; S.saldi = {}; $('rep').innerHTML = ''; selPulisci(); render(); vai('banco'); toast('Ciao ' + j.io.nome);
+    await carica(); flush(); caricaLotterie();
+  } catch (e) { toast('⚠️ ' + (/azione sconosciuta/.test(e.message) ? VECCHIO : e.message)); }
+  finally { $('lgVai').disabled = false; }
+}
+async function esciIo() {
+  if (S.queue.length) { toast('Aspetta: ci sono operazioni da inviare'); flush(); return; }
+  try { await post({ action: 'esci' }); } catch (e) { toast('Serve la rete per uscire'); return; }
+  salvaIo('', null); S.agg = {}; S.pag = {}; S.saldi = {}; $('rep').innerHTML = ''; render(); toast('Uscito');
+  if (S.login) mostraLogin(); else carica();
+}
 
 /* ---------- Dati combinati (server + coda locale) ---------- */
 function stato() {
@@ -465,6 +534,19 @@ const SEDI = {
 };
 const TUTTE_SEDI = Object.values(SEDI).flat();
 const sede = n => (S.personale.find(p => p.nome === n) || {}).sede || '';
+/* Raggruppa per sede; la Centrale si divide in operativi e giornalieri. Dentro il gruppo: prima il turno B, poi gli altri turni, per qualifica */
+function gruppi(L) {
+  const G = new Map(), CENTR = SEDI['Sede centrale'][0], ord = p => { const i = TUTTE_SEDI.indexOf(p.sede); return (!p.sede ? 900 : i < 0 ? 800 : i * 2) + (p.sede === CENTR && giorn(p) ? 1 : 0); };
+  const tOrd = p => giorn(p) || !p.turno || p.turno === TURNO ? '' : p.turno, rk = p => { const i = QUALIFICHE.indexOf(p.qualifica); return i < 0 ? 99 : i; };
+  L.slice().sort((a, b) => ord(a) - ord(b) || (a.sede || '').localeCompare(b.sede || '') || tOrd(a).localeCompare(tOrd(b)) || rk(a) - rk(b) || a.nome.localeCompare(b.nome)).forEach(p => {
+    const k = !p.sede ? 'Sede da assegnare' : p.sede === CENTR ? CENTR + (giorn(p) ? ' · Giornalieri' : ' · Operativi') : p.sede;
+    if (!G.has(k)) G.set(k, []); G.get(k).push(p);
+  });
+  return [...G.entries()];
+}
+const giorn = p => p.servizio === 'Giornaliero';
+const ghHtml = (t, n) => `<div class="gh">${esc(t)} <small>(${n})</small></div>`;
+const tTag = p => !p ? '' : giorn(p) ? (p.sede === SEDI['Sede centrale'][0] ? '' : '<span class="tt">giornaliero</span>') : p.turno && p.turno !== TURNO ? `<span class="tt">turno ${esc(p.turno)}</span>` : '';
 function opzSedi(sel, vuoto) {
   const extra = sel && !TUTTE_SEDI.includes(sel) ? `<option selected>${esc(sel)}</option>` : '';       // sede scritta a mano sul foglio
   return `<option value="">${vuoto}</option>${extra}` + Object.entries(SEDI).map(([g, L]) => `<optgroup label="${g}">${L.map(x => `<option ${x === sel ? 'selected' : ''}>${esc(x)}</option>`).join('')}</optgroup>`).join('');
@@ -492,17 +574,19 @@ function totNome(agg, n) { return Object.entries(agg[n] || {}).reduce((s, [v, q]
 /* ---------- Rete ---------- */
 async function api(params) {
   if (!S.cfg.url) throw new Error('URL non configurato');
-  const r = await fetch(S.cfg.url + '?' + new URLSearchParams(params));
-  const j = await r.json();
-  if (!j.ok) throw new Error(j.error || 'errore');
-  return prendiBor(j);
+  return post(params);                    // anche le letture in POST: così il login non finisce negli indirizzi
 }
 function prendiBor(j) { if (j.lotterie) { S.bor = j.borsellino || null; LS.set('borsellino', S.bor); } return j; }   // null = Code.gs vecchio
 async function post(body) {
   if (!S.cfg.url) throw new Error('URL non configurato');
-  const r = await fetch(S.cfg.url, { method: 'POST', body: JSON.stringify(body) }); // text/plain: niente preflight CORS
+  const r = await fetch(S.cfg.url, { method: 'POST', body: JSON.stringify(S.token ? Object.assign({ token: S.token }, body) : body) }); // text/plain: niente preflight CORS
   const j = await r.json();
+  if (!j.ok && j.error === 'ACCESSO') { S.login = true; LS.set('login', true); salvaIo('', null); mostraLogin(); throw new Error('Entra con il tuo nome'); }
   if (!j.ok) throw new Error(j.error || 'errore');
+  if ('login' in j) {
+    if (S.login !== j.login) { S.login = j.login; LS.set('login', j.login); }
+    if ('io' in j && body.action !== 'entra' && body.action !== 'esci') salvaIo(j.io ? S.token : '', j.io); else applicaRuolo();
+  }
   return prendiBor(j);
 }
 async function carica() {
@@ -521,7 +605,8 @@ async function flush(manual) {
   if (S.busy || !S.queue.length || !S.cfg.url) { renderQ(); return; }
   S.busy = true; dot('wait');
   try {
-    const items = S.queue.slice(0, 200);
+    const items = S.queue.filter(q => liv() || (S.io && q.nome === S.io.nome)).slice(0, 200);   // la coda di un altro aspetta che rientri lui
+    if (!items.length) { S.busy = false; renderQ(); return; }
     const j = await post({ action: 'sync', items });
     const done = new Set(j.done);
     S.queue = S.queue.filter(q => !done.has(q.id)); LS.set('queue', S.queue);
@@ -625,14 +710,17 @@ function renderBanco() {
   const nomi = new Map();
   S.personale.forEach(p => nomi.set(p.nome, 1));
   Object.keys(agg).forEach(n => nomi.set(n, 1));     // chi ha consumato appare sempre
+  if (!liv()) { nomi.clear(); if (S.io) nomi.set(S.io.nome, 1); }
   const lista = [...nomi.keys()].filter(n => (!f || n.toLowerCase().includes(f)) && (!fs || sede(n) === fs))
     .sort(perGrado);
   if (!S.cfg.url) { $('grid').innerHTML = '<div class="empty" style="grid-column:1/-1">Configura l\'URL nelle ⚙️ Impostazioni</div>'; return; }
-  $('grid').innerHTML = lista.map(n => {
+  const card = n => {
     const v = agg[n] || {}, t = totNome(agg, n);
     const c = Object.entries(v).filter(([, q]) => q > 0).map(([k, q]) => emoji(k) + '×' + q).join('  ');
-    return `<div class="pc ${t > 0 ? 'has' : ''} ${oltre(saldi[n]) ? 'alert' : ''}" data-n="${esc(n)}"><div class="n">${qTag(n)}${esc(n)}</div>${t > 0 ? `<div class="t">${eur(t)}</div>` : ''}<div class="c">${c || '<span style="color:#666">—</span>'}</div><div class="s">${saldoHtml(saldi[n])}</div></div>`;
-  }).join('') + '<div class="pc add" onclick="$(\'nNome\').value=$(\'cerca\').value;$(\'ovN\').classList.add(\'on\');$(\'nNome\').focus()">＋ Aggiungi</div>';
+    return `<div class="pc ${t > 0 ? 'has' : ''} ${oltre(saldi[n]) ? 'alert' : ''}" data-n="${esc(n)}"><div class="n">${qTag(n)}${esc(n)}${tTag(S.personale.find(p => p.nome === n))}</div>${t > 0 ? `<div class="t">${eur(t)}</div>` : ''}<div class="c">${c || '<span style="color:#666">—</span>'}</div><div class="s">${saldoHtml(saldi[n])}</div></div>`;
+  };
+  const gr = gruppi(lista.map(n => S.personale.find(p => p.nome === n) || { nome: n })), titoli = liv() && inUso.length;      // finché nessuno ha la sede, niente titoli
+  $('grid').innerHTML = gr.map(([t, L]) => (titoli ? ghHtml(t, L.length) : '') + L.map(p => card(p.nome)).join('')).join('') + '<div class="pc add s1" onclick="$(\'nNome\').value=$(\'cerca\').value;$(\'ovN\').classList.add(\'on\');$(\'nNome\').focus()">＋ Aggiungi</div>';
   $('grid').querySelectorAll('.pc[data-n]').forEach(e => e.onclick = () => apriPersona(e.dataset.n));
 }
 function apriPersona(n) {
@@ -642,7 +730,7 @@ function renderPersona() {
   if (!S.cur) return;
   const { agg, saldi } = stato(), v = agg[S.cur] || {}, t = totNome(agg, S.cur), sd = r2(saldi[S.cur] || 0);
   $('pNome').innerHTML = qTag(S.cur) + esc(S.cur);
-  $('pSub').innerHTML = (oltre(sd) ? `<div class="warn">⚠️ Debito oltre ${eur(soglia())}: chiedi un versamento</div>` : '') + (sede(S.cur) ? '🏠 ' + esc(sede(S.cur)) + ' · ' : '') + 'Conto: ' + saldoHtml(sd);
+  $('pSub').innerHTML = (oltre(sd) ? `<div class="warn">⚠️ Debito oltre ${eur(soglia())}: chiedi un versamento</div>` : '') + (sede(S.cur) ? '🏠 ' + esc(sede(S.cur)) + tTag(S.personale.find(p => p.nome === S.cur)) + ' · ' : '') + 'Conto: ' + saldoHtml(sd);
   $('pVoci').innerHTML = S.listino.map(l => {
     const b = S.bozza[l.voce] || 0, q = (v[l.voce] || 0) + b;
     return `<div class="vr ${b ? 'mod' : ''}"><div class="e">${esc(l.emoji)}</div><div class="l"><b>${esc(l.voce)}</b><small>${eur(l.prezzo)}</small></div>
@@ -753,7 +841,7 @@ async function caricaLotterie() {
   try {
     // dopo l'estrazione, se mancano i numeri usciti, chiede allo script di cercarli (serve un POST: scrive sul foglio)
     const manca = S.lot.some(l => l.stato !== 'chiusa' && l.ruota && l.data && l.data <= oggi() && !((l.premi || []).length && l.premi.every(p => p.vincente)));
-    const j = manca ? await post({ action: 'lotterie' }) : await api({ action: 'lotterie' });
+    const j = manca ? await post({ action: 'lotterie' }) : await api({ action: 'lotterie', leggi: 1 });
     if (!Array.isArray(j.lotterie)) throw new Error(VECCHIO);
     S.lot = j.lotterie; LS.set('lotterie', S.lot); renderLot();
   } catch (e) { avvisoScript(e.message); }
@@ -767,6 +855,7 @@ function borsellini() {
     const b = g(x.da || x.nome); b.add += l.prezzo || 0; b.num.push({ n: +n, lot: l.nome, per: x.da ? x.nome : '' });
   }));
   Object.values(B).forEach(b => b.saldo = r2(b.vers - b.add));
+  if (!liv()) { const me = S.io ? S.io.nome : ''; return me ? { [me]: B[me] || { vers: 0, add: 0, num: [], saldo: 0 } } : {}; }
   return B;
 }
 function borHtml() {
@@ -776,9 +865,9 @@ function borHtml() {
   return `<div class="card"><h3>👛 Borsellino lotterie</h3>
     <div class="row" style="justify-content:space-between"><div><div class="sub" style="margin:0">Da versare</div><div class="big" style="color:#ff5252">${eur(deb)}</div></div><div><div class="sub" style="margin:0">Crediti</div><div class="big" style="color:var(--ok)">${eur(cre)}</div></div></div>
     ${nomi.length ? `<table>${nomi.map(n => `<tr class="pers" data-b="${esc(n)}"><td>${qTag(n)}${esc(n)}</td><td class="n">${saldoHtml2(B[n].saldo)}</td></tr>`).join('')}</table>` : '<div class="empty">Nessun movimento</div>'}
-    <div class="row" style="margin-top:12px"><input id="bNuovo" list="dlBor" placeholder="Altro nome da ricaricare" autocomplete="off"><button onclick="const n=$('bNuovo').value.trim().replace(/\\s+/g,' ');if(n)apriBor(n)">Apri</button></div>
+    <div class="row s1" style="margin-top:12px"><input id="bNuovo" list="dlBor" placeholder="Altro nome da ricaricare" autocomplete="off"><button onclick="const n=$('bNuovo').value.trim().replace(/\\s+/g,' ');if(n)apriBor(n)">Apri</button></div>
     <datalist id="dlBor">${S.personale.map(p => `<option value="${esc(p.nome)}">`).join('')}</datalist>
-    <button class="p" style="width:100%;margin-top:8px" onclick="condividiBor()">📤 Condividi chi deve versare</button></div>`;
+    <button class="p s1" style="width:100%;margin-top:8px" onclick="condividiBor()">📤 Condividi chi deve versare</button></div>`;
 }
 const saldoHtml2 = s => s < 0 ? `<span class="neg">deve ${eur(-s)}</span>` : s > 0 ? `<span class="pos">credito ${eur(s)}</span>` : '<span class="zero">in pari</span>';   // senza la soglia del bar
 function apriBor(n) {
@@ -846,7 +935,7 @@ function renderLot() {
   $('lotDett').style.display = l ? 'block' : 'none';
   if (l) { renderLotDett(l); renderFs(); return; }
   if (document.activeElement && document.activeElement.id === 'bNuovo') return;   // sta scrivendo un nome
-  $('lotList').innerHTML = `<button class="p" style="width:100%;margin-bottom:12px" onclick="apriLot()">＋ Nuova lotteria</button>` +
+  $('lotList').innerHTML = `<button class="p s1" style="width:100%;margin-bottom:12px" onclick="apriLot()">＋ Nuova lotteria</button>` +
     (S.lot.length ? S.lot.map(x => {
       const s = statLot(x);
       return `<div class="lcard ${x.stato === 'chiusa' ? 'chiusa' : ''}" data-id="${esc(x.id)}"><h4>🎟️ ${esc(x.nome)}${x.stato === 'chiusa' ? ' · chiusa' : ''}</h4>
@@ -866,7 +955,7 @@ function renderLotDett(l) {
   const daLeggere = estratta && l.ruota && (!premi.length || premi.some(pr => !pr.vincente));
   $('lotDett').innerHTML = `
     <div class="row" style="justify-content:space-between;margin-bottom:8px"><button class="back" onclick="selPulisci();S.lotSel=null;renderLot()">‹ Lotterie</button>
-      <button onclick="apriLot('${esc(l.id)}')">✏️ Modifica</button></div>
+      <button class="s1" onclick="apriLot('${esc(l.id)}')">✏️ Modifica</button></div>
     <div class="ldw">
     <div class="A card">
       <h3 style="color:var(--tx);text-transform:none;letter-spacing:0;font-size:19px">🎟️ ${esc(l.nome)}</h3>
@@ -882,7 +971,7 @@ function renderLotDett(l) {
           const w = pr.vincente && N[pr.vincente];
           return `<div class="premio"><span class="pos">${i + 1}°</span><span class="es ${pr.vincente ? 'on' : ''}">${pr.vincente || '?'}</span><span style="flex:1"><b>${esc(pr.desc || 'Premio ' + (i + 1))}</b><br><small style="color:#ccc">${!pr.vincente ? 'da estrarre' : w ? '🏆 ' + esc(qTxt(w.nome)) + (w.inc === 'no' ? ' — ⚠️ non ha ancora pagato' : '') : 'numero non venduto'}</small></span></div>`;
         }).join('') : '<div class="sub" style="margin:0">Nessun premio inserito</div>'}
-        <div class="row" style="margin-top:10px">
+        <div class="row s1" style="margin-top:10px">
           <button style="flex:1" onclick="apriLot('${esc(l.id)}', true)">🏆 ${premi.length ? 'Modifica premi' : 'Aggiungi premi'}</button>
           ${daLeggere ? `<button class="p" style="flex:1" id="btLeggi" onclick="leggiEstr('${esc(l.id)}')">📡 Leggi estrazione</button>` : ''}
         </div>
@@ -892,7 +981,7 @@ function renderLotDett(l) {
       <div class="leg"><span><i style="background:var(--card2)"></i>Libero</span><span><i style="background:#1b5e20"></i>Incassato</span><span><i style="background:#4a2c8f"></i>Satispay</span><span><i style="background:#a35a00"></i>Borsellino</span><span><i style="background:#8e1b1b"></i>Non pagato</span><span>Tocca più numeri e premi Assegna</span></div>
       <div class="lgrid" id="lgrid">${Array.from({ length: 90 }, (_, i) => i + 1).map(n => `<div class="ln ${N[n] ? N[n].inc : ''} ${vinc[n] ? 'win' : ''} ${S.sel.has(n) ? 'sel' : ''}" data-n="${n}" title="${N[n] ? esc(N[n].nome) : 'libero'}">${n}${N[n] ? `<span class="cg">${esc(cognome(N[n].nome))}</span>` : ''}${vinc[n] ? `<span class="rk">${vinc[n]}°</span>` : ''}</div>`).join('')}</div>
       <div class="row" style="margin-top:10px">
-        <button style="flex:1" onclick="selLiberi()">Seleziona liberi</button>
+        <button class="s1" style="flex:1" onclick="selLiberi()">Seleziona liberi</button>
         <button style="flex:1" onclick="apriFs()">⛶ Schermo intero</button>
         <button class="p" style="flex:1" onclick="condividiLot()">📤 Condividi</button>
       </div>
@@ -904,6 +993,7 @@ function renderLotDett(l) {
     </div>`;
   $('lgrid').querySelectorAll('.ln').forEach(c => c.onclick = () => selToggle(+c.dataset.n));
   $('lotDett').querySelectorAll('tr.pers').forEach(r => r.onclick = () => {
+    if (!liv() && (!S.io || r.dataset.nm !== S.io.nome)) return;
     selPulisci(); Object.entries(N).forEach(([n, x]) => { if (x.nome === r.dataset.nm) S.sel.add(+n); }); renderLot(); renderSel();
   });
   renderSel();
@@ -965,7 +1055,10 @@ document.addEventListener('fullscreenchange', () => { if (!document.fullscreenEl
 
 /* --- selezione multipla e inserimento massivo --- */
 S.sel = new Set(); S.recenti = LS.get('recenti', []); S.lastInc = LS.get('lastInc', 'no');
-function selToggle(n) { S.sel.has(n) ? S.sel.delete(n) : S.sel.add(n); vibra(); const c = $('lgrid').querySelector(`[data-n="${n}"]`); if (c) c.classList.toggle('sel', S.sel.has(n)); renderSel(); }
+function selToggle(n) {
+  const x = ((lotCur() || {}).numeri || {})[n];
+  if (!liv() && x && (!S.io || x.nome !== S.io.nome)) { toast(`Il ${n} è di ${x.nome}`); return; }
+  S.sel.has(n) ? S.sel.delete(n) : S.sel.add(n); vibra(); const c = $('lgrid').querySelector(`[data-n="${n}"]`); if (c) c.classList.toggle('sel', S.sel.has(n)); renderSel(); }
 function selPulisci() { S.sel.clear(); document.querySelectorAll('.ln.sel').forEach(c => c.classList.remove('sel')); renderSel(); }
 function selLiberi() { const l = lotCur(); if (!l) return; selPulisci(); for (let n = 1; n <= 90; n++) if (!(l.numeri || {})[n]) S.sel.add(n); renderLot(); }
 function renderSel() {
@@ -991,6 +1084,7 @@ function apriSel() {
   const tutti = occ.length === nums.length;
   $('nmMant').style.display = tutti ? 'block' : 'none';
   setInc(tutti ? (incs.length === 1 ? incs[0] : 'mantieni') : S.lastInc);
+  $('nmNome').readOnly = !liv(); if (!liv()) { $('nmNome').value = S.io ? S.io.nome : ''; $('nmDa').value = ''; }
   aggTasto();
   $('ovNum').classList.add('on');
   if (!$('nmNome').value) setTimeout(() => $('nmNome').focus(), 120);
@@ -1092,48 +1186,86 @@ document.querySelectorAll('.gtabs button').forEach(b => b.onclick = () => {
 function renderGest() {
   const G = S.g; if (!G) return;
   if (S.gTab === 'per') {
-    const rk = q => { const i = QUALIFICHE.indexOf(q); return i < 0 ? 99 : i; };
-    const L = G.personale.slice().sort((a, b) => (b.attivo - a.attivo) || rk(a.qualifica) - rk(b.qualifica) || a.nome.localeCompare(b.nome));
+    const L = G.personale;
     $('gCont').innerHTML = `<button class="p" style="width:100%;margin-bottom:10px" onclick="apriGP()">＋ Nuova persona</button>` + sedeBox(G) +
-      L.map((p, i) => `<div class="grow ${p.attivo ? '' : 'off'} ${S.gs && S.gs.has(p.nome) ? 'ck' : ''}" data-i="${G.personale.indexOf(p)}">${S.gs ? `<b style="width:22px">${S.gs.has(p.nome) ? '☑' : '☐'}</b>` : ''}${p.qualifica ? `<span class="q" style="font-size:11px;font-weight:800;background:#333;color:#ffb300;border-radius:4px;padding:2px 5px">${esc(p.qualifica)}</span>` : '<span style="width:30px"></span>'}<span class="nm">${esc(p.nome)}<br><small style="font-weight:400${p.sede ? '' : ';color:var(--amb)'}">${p.sede ? esc(p.sede) : 'sede da assegnare'}</small></span><small>${p.attivo ? '' : 'non attivo'}</small><span>›</span></div>`).join('') +
+      gruppi(L).map(([t, M]) => ghHtml(t, M.length) + M.map(p => `<div class="grow ${p.attivo ? '' : 'off'} ${S.gs && S.gs.has(p.nome) ? 'ck' : ''}" data-i="${G.personale.indexOf(p)}">${S.gs ? `<b style="width:22px">${S.gs.has(p.nome) ? '☑' : '☐'}</b>` : ''}${p.qualifica ? `<span class="q" style="font-size:11px;font-weight:800;background:#333;color:#ffb300;border-radius:4px;padding:2px 5px">${esc(p.qualifica)}</span>` : '<span style="width:30px"></span>'}<span class="nm">${esc(p.nome)}<br><small style="font-weight:400${p.sede ? '' : ';color:var(--amb)'}">${p.sede ? esc(p.sede) : 'sede da assegnare'}</small></span>${tTag(p)}<small>${p.attivo ? '' : 'non attivo'}</small><span>›</span></div>`).join('')).join('') +
       `<div class="sub" style="margin-top:8px">${L.filter(p => p.attivo).length} attivi su ${L.length}. Chi non è attivo sparisce dal banco ma il suo storico resta.</div>`;
     $('gCont').querySelectorAll('.grow').forEach(r => r.onclick = () => {
       const p = G.personale[+r.dataset.i]; if (!S.gs) return apriGP(p);
-      S.gs.has(p.nome) ? S.gs.delete(p.nome) : S.gs.add(p.nome); S.gsSede = $('gsSede').value; renderGest();
+      S.gs.has(p.nome) ? S.gs.delete(p.nome) : S.gs.add(p.nome); renderGest();
     });
   } else if (S.gTab === 'lis') {
     $('gCont').innerHTML = `<button class="p" style="width:100%;margin-bottom:10px" onclick="apriGV()">＋ Nuova voce</button>` +
       G.listino.map((v, i) => `<div class="grow ${v.attivo ? '' : 'off'}" data-i="${i}"><span style="font-size:24px">${esc(v.emoji)}</span><span class="nm">${esc(v.voce)}</span><b>${eur(v.prezzo)}</b><span>›</span></div>`).join('');
     $('gCont').querySelectorAll('.grow').forEach(r => r.onclick = () => apriGV(G.listino[+r.dataset.i]));
   } else {
-    $('gCont').innerHTML = `<div class="card"><h3>PIN gestione</h3>
+    $('gCont').innerHTML = accessiHtml(G) + `<div class="card" style="margin-top:12px;${S.login ? 'display:none' : ''}"><h3>PIN gestione</h3>
       <div class="sub">${S.pinAttivo ? 'Il PIN è attivo: serve per entrare qui.' : 'Nessun PIN: chiunque abbia l\'app può modificare personale e listino.'}</div>
       <label>Nuovo PIN (4–8 cifre, vuoto = nessun PIN)</label>
       <input id="gNewPin" type="password" inputmode="numeric" maxlength="8">
       <button class="p" style="width:100%;margin-top:12px" onclick="salvaPin()">Salva PIN</button></div>`;
+    $('gCont').querySelectorAll('[data-a]').forEach(r => {
+      r.querySelector('select').onchange = async e => { await gestPost({ action: 'ruolo', nome: r.dataset.a, ruolo: e.target.value }, '✅ Ruolo salvato'); renderGest(); };
+      const k = r.querySelector('button'); k.onclick = () => { if (!k.dataset.ok) { k.dataset.ok = 1; k.textContent = 'Codice nuovo?'; return; } creaCodici([r.dataset.a]); };
+    });
   }
 }
 /* --- assegna la sede a più persone insieme --- */
 function sedeBox(G) {
-  const senza = G.personale.filter(p => !p.sede).length;
-  if (!S.gs) return `<button style="width:100%;margin-bottom:10px" onclick="S.gs=new Set();S.gsSede='';renderGest()">🏠 Assegna sede a più persone${senza ? ` (${senza} da assegnare)` : ''}</button>`;
-  return `<div class="card" style="position:sticky;top:60px;z-index:4;border:1px solid var(--amb)"><b>🏠 Scegli la sede, poi tocca le persone</b>
-    <select id="gsSede" style="margin-top:8px" onchange="S.gsSede=this.value;renderGest()">${opzSedi(S.gsSede, 'Scegli la sede')}</select>
-    <div class="row" style="margin-top:8px"><button onclick="S.gs=new Set(S.g.personale.filter(p=>!p.sede).map(p=>p.nome));renderGest()">Tutti i non assegnati</button><button onclick="S.gs=null;renderGest()">Annulla</button></div>
-    <button class="ins" id="gsSalva" style="margin-top:8px" ${S.gs.size && S.gsSede ? '' : 'disabled'} onclick="salvaSedi()">${S.gs.size && S.gsSede ? `✅ ${S.gs.size} a ${esc(S.gsSede)}` : `${S.gs.size} selezionati`}</button></div>`;
+  const senza = G.personale.filter(p => !p.sede).length, B = S.gsB || (S.gsB = {});
+  if (!S.gs) return `<button style="width:100%;margin-bottom:10px" onclick="S.gs=new Set();S.gsB={};renderGest()">🏠 Assegna sede, servizio e turno${senza ? ` (${senza} senza sede)` : ''}</button>`;
+  const sel = (k, o) => `<select data-k="${k}" style="margin-top:8px" onchange="S.gsB.${k}=this.value;renderGest()">${o}</select>`, op = (k, L, v) => `<option value="">${v}</option>` + L.map(([a, t]) => `<option value="${a}" ${B[k] === a ? 'selected' : ''}>${t}</option>`).join('');
+  const cosa = [B.sede, B.servizio, B.turno && 'turno ' + B.turno].filter(Boolean).join(' · ');
+  return `<div class="card" style="position:sticky;top:60px;z-index:4;border:1px solid var(--amb)"><b>🏠 Scegli cosa assegnare, poi tocca le persone</b>
+    ${sel('sede', opzSedi(B.sede || '', 'Sede: non cambiare'))}
+    <div class="row">${sel('servizio', op('servizio', [['Operativo', 'Operativo'], ['Giornaliero', 'Giornaliero']], 'Servizio: non cambiare'))}${sel('turno', op('turno', ['A', 'B', 'C', 'D'].map(t => [t, 'Turno ' + t]), 'Turno: non cambiare'))}</div>
+    <div class="row" style="margin-top:8px"><button onclick="S.gs=new Set(S.g.personale.filter(p=>!p.sede).map(p=>p.nome));renderGest()">Tutti i senza sede</button><button onclick="S.gs=null;renderGest()">Annulla</button></div>
+    <button class="ins" id="gsSalva" style="margin-top:8px" ${S.gs.size && cosa ? '' : 'disabled'} onclick="salvaSedi()">${S.gs.size && cosa ? `✅ ${S.gs.size} → ${esc(cosa)}` : `${S.gs.size} selezionati`}</button></div>`;
+}
+async function gestPost(b, msg) {
+  try { const j = await post(Object.assign({ pin: gPin() }, b)); S.g = j.gestione; if (msg) toast(msg); carica(); return j; }
+  catch (e) { toast('⚠️ ' + (/azione sconosciuta/.test(e.message) ? VECCHIO : e.message)); return null; }
 }
 async function salvaSedi() {
-  const nomi = [...S.gs], sd = S.gsSede; $('gsSalva').disabled = true;
-  try {
-    const j = await post({ action: 'assegnaSede', pin: gPin(), sede: sd, nomi });
-    S.g = j.gestione; S.gs = new Set(); S.gsSede = ''; renderGest(); toast(`🏠 ${nomi.length} a ${sd}`); carica();
-  } catch (e) { renderGest(); toast('⚠️ ' + (/azione sconosciuta/.test(e.message) ? VECCHIO : e.message)); }
+  const B = S.gsB, b = { action: 'assegna', nomi: [...S.gs] }; $('gsSalva').disabled = true;
+  if (B.sede) b.sede = B.sede; if (B.turno) b.turno = B.turno; if (B.servizio) b.servizio = B.servizio === 'Giornaliero' ? 'Giornaliero' : '';
+  if (await gestPost(b, `✅ ${b.nomi.length} aggiornati`)) S.gs = new Set();
+  renderGest();
+}
+/* --- accessi: ruoli, codici, interruttore del login --- */
+function accessiHtml(G) {
+  const P = G.personale.filter(p => p.attivo).sort((a, b) => (({ gestione: 0, barista: 1 })[a.ruolo] ?? 2) - (({ gestione: 0, barista: 1 })[b.ruolo] ?? 2) || a.nome.localeCompare(b.nome)), n = k => P.filter(p => p.accesso === k).length;
+  const senza = P.filter(p => !p.accesso).length;
+  return `<div class="card"><h3>Login ${S.login ? '<span class="pos">acceso</span>' : '<span class="neg">spento</span>'}</h3>
+    <div class="sub">${S.login ? 'Si entra solo con nome e PIN. Chi non è barista vede e segna solo il suo conto.' : 'L\'app è aperta a chiunque abbia il link. Dai i codici, poi accendi il login.'}<br>${n('pin')} con PIN · ${n('codice')} con codice da usare · ${senza} senza accesso</div>
+    <button class="${S.login ? '' : 'g'}" id="btLogin" style="width:100%" onclick="cambiaLogin()">${S.login ? 'Spegni il login' : 'Accendi il login'}</button></div>
+    ${(S.codici || []).length ? `<div class="card" style="border:1px solid var(--amb)"><h3>Codici da consegnare</h3><div class="sub">Si vedono solo adesso: mandali ora. Ognuno vale una volta.</div>${S.codici.map((c, i) => `<div class="row" style="margin-bottom:6px"><span style="flex:1">${esc(c.nome)}</span><b style="letter-spacing:2px">${c.codice}</b><button onclick="mandaCodice(${i})">📤</button></div>`).join('')}</div>` : ''}
+    ${senza ? `<button class="p" style="width:100%;margin-bottom:10px" onclick="creaCodici()">🔑 Crea i codici per chi non ce l'ha (${senza})</button>` : ''}
+    ${P.map(p => `<div class="grow" data-a="${esc(p.nome)}" style="cursor:default"><span class="nm">${esc(p.nome)}<br><small>${p.accesso === 'pin' ? '✅ PIN attivo' : p.accesso ? '✉️ codice da usare' : 'nessun accesso'}</small></span>
+      <select style="width:auto;padding:8px">${Object.entries(NOMI_RUOLO).map(([v, t]) => `<option value="${v}" ${v === p.ruolo ? 'selected' : ''}>${t}</option>`).join('')}</select><button title="Codice nuovo">🔑</button></div>`).join('')}`;
+}
+async function creaCodici(nomi) {
+  nomi = nomi || S.g.personale.filter(p => p.attivo && !p.accesso).map(p => p.nome);
+  const j = await gestPost({ action: 'codici', nomi });
+  if (j) { const nuovi = new Set(j.codici.map(c => c.nome)); S.codici = j.codici.concat((S.codici || []).filter(c => !nuovi.has(c.nome))); renderGest(); window.scrollTo(0, 0); }
+}
+async function mandaCodice(i) {
+  const c = S.codici[i], t = `☕ Barcollo\n${location.origin + location.pathname}\nTocca "Primo accesso", scrivi ${c.nome} e il codice ${c.codice}, poi scegli il tuo PIN.`;
+  try { if (navigator.share) { await navigator.share({ text: t }); return; } } catch (e) { return; }
+  try { await navigator.clipboard.writeText(t); toast('Copiato: incollalo a ' + c.nome); } catch (e) { toast('Copia non riuscita'); }
+}
+async function cambiaLogin() {
+  const b = $('btLogin'); if (!b.dataset.ok) { b.dataset.ok = 1; b.textContent = S.login ? '⚠️ Tocca ancora: l\'app torna aperta a tutti' : '⚠️ Tocca ancora: da adesso entra solo chi ha il PIN'; return; }
+  const on = !S.login;
+  if (await gestPost({ action: 'attivaLogin', attivo: on })) { S.login = on; LS.set('login', on); applicaRuolo(); toast(on ? '🔒 Login acceso' : 'Login spento'); }
+  renderGest();
 }
 function apriGP(p) {
   S.gEdit = p ? p.nome : '';
   $('gpTit').textContent = p ? 'Modifica persona' : 'Nuova persona';
   $('gpNome').value = p ? p.nome : ''; $('gpQual').value = p ? p.qualifica : ''; $('gpAtt').checked = p ? p.attivo : true;
   $('gpSede').innerHTML = opzSedi(p ? p.sede : '', 'Da assegnare');
+  $('gpServ').value = p ? p.servizio || '' : ''; $('gpTurno').value = (p && p.turno) || TURNO;
   $('gpAvv').textContent = p ? 'Se cambi il nome si aggiornano anche consumazioni, versamenti e numeri della lotteria.' : '';
   $('gpUni').style.display = p ? 'block' : 'none';
   $('gpA').innerHTML = '<option value="">Scegli la persona da tenere</option>' + S.g.personale.filter(x => !p || x.nome !== p.nome).map(x => x.nome).sort((a, b) => a.localeCompare(b)).map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
@@ -1168,7 +1300,7 @@ async function salvaGP() {
   const doppio = S.gEdit && S.g.personale.find(x => x.nome !== S.gEdit && x.nome.toLowerCase() === nome.toLowerCase());
   if (doppio) { $('gpNome').value = S.gEdit; $('gpA').value = doppio.nome; anteprimaUni(); $('gpUniBt').scrollIntoView({ block: 'center' }); toast(`${doppio.nome} c'è già: puoi unirli qui sotto`); return; }
   try {
-    const j = await post({ action: 'salvaPersona', pin: gPin(), orig: S.gEdit, nome, qualifica: $('gpQual').value, sede: $('gpSede').value, attivo: $('gpAtt').checked });
+    const j = await post({ action: 'salvaPersona', pin: gPin(), orig: S.gEdit, nome, qualifica: $('gpQual').value, sede: $('gpSede').value, servizio: $('gpServ').value, turno: $('gpTurno').value, attivo: $('gpAtt').checked });
     S.g = j.gestione; chiudi(); renderGest(); toast('✅ ' + nome + ' salvato'); carica();
   } catch (e) { toast('⚠️ ' + e.message); }
 }
@@ -1199,6 +1331,8 @@ async function salvaPin() {
 if (!S.cfg.url || S.cfg.url === 'demo' || S.cfg.url === URL_VECCHIO) { S.cfg.url = URL_DEFAULT; LS.set('cfg', S.cfg); }
 try { localStorage.removeItem('barcollo_demo_db'); } catch (e) {}
 $('nSede').innerHTML = opzSedi('', 'Da assegnare');
+applicaRuolo(); renderIo(); if (S.login && !S.token) mostraLogin();
+$('lgPin').addEventListener('keydown', e => { if (e.key === 'Enter' && !S.primo) entraIo(); });
 render(); renderQ();
 if (!S.cfg.url) vai('set');
 else { carica(); flush(); }

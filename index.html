@@ -1302,22 +1302,29 @@ function creaLocandina(l, tela) {
   testo2(l.nome, W / 2, 25, 108, 29, 20, { b: 1, c: BI, al: 'center' });
   const inv = n > 1 ? `${n} PREMI IN PALIO!` : 'UN PREMIO IN PALIO!';
   d.setFillColor(...ORO); d.roundedRect(W / 2 - 53, 36, 106, 16, 8, 8, 'F'); testo(inv, W / 2, 47.2, 98, 27, { b: 1, c: [120, 16, 16], al: 'center' });
+  // da compilare a mano dopo l'estrazione: casella del numero e riga del vincitore
+  const aMano = (x, y, w, q, alt, c, pt) => {
+    testo('N. estratto', x + q / 2, y - 1.2, q + 2, pt, { c: GR, al: 'center' }); d.setFillColor(...BI); d.setDrawColor(...c); d.setLineWidth(.6); d.roundedRect(x, y, q, alt, 1.8, 1.8, 'FD');
+    testo('Vincitore', x + q + 4, y - 1.2, 40, pt, { c: GR }); d.setDrawColor(150, 150, 150); d.setLineWidth(.35); d.rect(x + q + 4, y + alt - .3, w - q - 4, .1, 'S');
+  };
   // primo premio, in grande
   d.setFillColor(...ORO); d.roundedRect(M + 4, 59, W - 2 * M - 8, 66, 7, 7, 'F'); d.setFillColor(255, 251, 238); d.roundedRect(M + 6, 61, W - 2 * M - 12, 62, 5.5, 5.5, 'F');
-  adesivi(P[0].desc, 0, M + 43, 92, 56, .72);
-  d.setFillColor(...R); d.roundedRect(M + 82, 69, 52, 12, 6, 6, 'F'); testo('1° PREMIO', M + 108, 77.6, 46, 21, { b: 1, c: BI, al: 'center' }); ad('coppa', M + 141, 63, 23);
-  testo2(P[0].desc, M + 82, 102, 88, 32, 25, { b: 1 });
+  adesivi(P[0].desc, 0, M + 43, 83, 43, .85);
+  d.setFillColor(...R); d.roundedRect(M + 82, 66, 52, 12, 6, 6, 'F'); testo('1° PREMIO', M + 108, 74.6, 46, 21, { b: 1, c: BI, al: 'center' }); ad('coppa', M + 143, 62, 19);
+  testo2(P[0].desc, M + 82, 92, 88, 32, 22, { b: 1 });
+  aMano(M + 14, 107, W - 2 * M - 28, 26, 12.5, ORO, 9);
   // gli altri premi
-  const al = P.slice(1), righe = Math.ceil(al.length / 2), h = righe > 1 ? 39 : 46, y0 = righe > 1 ? 130.5 : 149, cw = (W - 2 * M - 6) / 2;
+  const al = P.slice(1), righe = Math.ceil(al.length / 2), h = 42, y0 = righe > 1 ? 129 : 150, cw = (W - 2 * M - 6) / 2;
   al.forEach((p, i) => {
-    const solo = i === al.length - 1 && al.length % 2, x = solo ? (W - cw) / 2 : M + i % 2 * (cw + 6), y = y0 + Math.floor(i / 2) * (h + 5), c = PAL[(i + 1) % 5];
+    const solo = i === al.length - 1 && al.length % 2, x = solo ? (W - cw) / 2 : M + i % 2 * (cw + 6), y = y0 + Math.floor(i / 2) * (h + 3.5), c = PAL[(i + 1) % 5];
     d.setFillColor(...c); d.roundedRect(x, y, cw, h, 5, 5, 'F'); d.setFillColor(...BI); d.roundedRect(x + 1.2, y + 1.2, cw - 2.4, h - 2.4, 4, 4, 'F');
-    adesivi(p.desc, i + 1, x + 21, y + h / 2, 33, .6);
-    d.setFillColor(...c); d.roundedRect(x + 41, y + h / 2 - 14, 33, 8.4, 4.2, 4.2, 'F'); testo(`${i + 2}° PREMIO`, x + 57.5, y + h / 2 - 8, 30, 13.5, { b: 1, c: BI, al: 'center' });
-    testo2(p.desc, x + 41, y + h / 2 + 5, cw - 44, 18, 15.5, { b: 1 });
+    adesivi(p.desc, i + 1, x + 21, y + 14.5, 25, .78);
+    d.setFillColor(...c); d.roundedRect(x + 41, y + 4, 33, 8, 4, 4, 'F'); testo(`${i + 2}° PREMIO`, x + 57.5, y + 9.8, 30, 13.5, { b: 1, c: BI, al: 'center' });
+    testo2(p.desc, x + 41, y + 20, cw - 44, 17, 14, { b: 1 });
+    aMano(x + 5, y + 29.5, cw - 10, 16, 9.5, c, 7.5);
   });
   // come si gioca
-  const yc = 217; testo('COME SI GIOCA', W / 2, yc + 4, 100, 15, { b: 1, c: R, al: 'center' });
+  const yc = 219.5; testo('COME SI GIOCA', W / 2, yc + 4, 100, 15, { b: 1, c: R, al: 'center' });
   const prezzo = l.prezzo ? pul(eur(l.prezzo)) : '';
   [['Scegli il tuo numero', 'da 1 a 90'], prezzo ? ['Prendilo dai baristi', `${prezzo} a numero`] : ['Prendilo dai baristi', 'e segna il tuo nome'], ['Se viene estratto', n > 1 ? 'vinci un premio!' : 'vinci il premio!']].forEach(([a, b], i) => {
     const x = M + i * 62, c = PAL[i]; tondo(x + 6, yc + 16, 6, c); testo(i + 1, x + 6, yc + 18.6, 9, 21, { b: 1, c: BI, al: 'center' });

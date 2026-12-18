@@ -383,16 +383,16 @@ tr.pers{cursor:pointer}
     <h2 id="pNome"></h2>
     <div class="sub" id="pSub"></div>
     <div id="pVoci"></div>
-    <div class="row" style="align-items:stretch">
-      <button class="ins" id="pIns" style="flex:1;width:auto" onclick="inserisci()" disabled>Seleziona le consumazioni</button>
-      <button class="ins" id="pPaga" style="flex:1;width:auto;display:none" onclick="inserisci(true)"></button>
-    </div>
+    <button class="ins" id="pIns" onclick="inserisci()" disabled>Seleziona le consumazioni</button>
+    <div id="pPaga" style="display:none;margin-top:10px"><div class="sub" style="margin:0 0 6px" id="pPagaT"></div>
+      <div class="row"><button class="g" id="pPagaC" style="flex:1" onclick="inserisci('contanti')">💵 Contanti</button><button id="pPagaS" style="flex:1;background:#4a2c8f" onclick="inserisci('satispay')">📱 Satispay</button></div></div>
     <div class="tot"><span>Oggi</span><span id="pTot">0 €</span></div>
     <div class="tot" style="border:0;padding-top:0"><span>Saldo conto</span><span id="pSaldo">0 €</span></div>
     <label>Versamento (salda il debito o lascia credito)</label>
     <div class="row">
       <input id="pImp" type="number" inputmode="decimal" step="0.5" placeholder="€">
-      <button class="g" onclick="incassa()">Versa</button>
+      <button class="g" onclick="incassa('contanti')">💵 Contanti</button>
+      <button style="background:#4a2c8f" onclick="incassa('satispay')">📱 Satispay</button>
     </div>
     <div class="ask" id="pAsk">
       <b id="pAskT"></b>
@@ -772,7 +772,7 @@ async function inserisci(paga) {
   const nome = S.cur, prima = stato().saldi[nome] || 0;
   const pago = paga ? r2(bozzaTot()) : 0;
   voci.forEach(([voce, qta]) => accoda({ tipo: 'mov', nome, voce, qta }, true));
-  if (pago > 0) accoda({ tipo: 'pag', nome, importo: pago }, true);
+  if (pago > 0) accoda({ tipo: 'pag', nome, importo: pago, metodo: paga }, true);
   S.bozza = {};
   const dopo = stato().saldi[nome] || 0;
   chiudi(); render();
@@ -782,22 +782,22 @@ async function inserisci(paga) {
   }
   await flush();
   if (!oltre(prima) && oltre(dopo)) return;
-  toast(S.queue.length ? '💾 Salvato sul telefono, invio appena c\'è rete' : pago > 0 ? `💵 ${nome}: ${eur(pago)} pagati` : `✅ Inserito per ${nome}`);
+  toast(S.queue.length ? '💾 Salvato sul telefono, invio appena c\'è rete' : pago > 0 ? `${paga === 'satispay' ? '📱' : '💵'} ${nome}: ${eur(pago)} pagati` : `✅ Inserito per ${nome}`);
 }
 function chiudiPersona() {
   const n = Object.keys(S.bozza).length;
-  if (!n && $('pImp').value) { toast('Versamento non registrato: premi Versa o svuota il campo'); return; }
+  if (!n && $('pImp').value) { toast('Versamento non registrato: premi Contanti o Satispay, oppure svuota il campo'); return; }
   if (!n) { chiudi(); return; }
   $('pAskT').textContent = `⚠️ Ci sono consumazioni non inserite (${n} voc${n > 1 ? 'i' : 'e'}, ${eur(bozzaTot())}). Cosa faccio?`;
   $('pAsk').classList.add('on');
   $('pAsk').scrollIntoView({ behavior: 'smooth', block: 'end' });
   try { navigator.vibrate && navigator.vibrate(60); } catch (e) {}
 }
-function incassa() {
+function incassa(metodo) {
   const v = parseFloat(String($('pImp').value).replace(',', '.'));
   if (!(v > 0)) { toast('Importo non valido'); return; }
-  accoda({ tipo: 'pag', nome: S.cur, importo: Math.round(v * 100) / 100 }, true); flush();
-  $('pImp').value = ''; toast('Versati ' + eur(v)); renderPersona(); render();
+  accoda({ tipo: 'pag', nome: S.cur, importo: Math.round(v * 100) / 100, metodo }, true); flush();
+  $('pImp').value = ''; toast(`${metodo === 'satispay' ? '📱 Satispay' : '💵 Contanti'}: versati ${eur(v)}`); renderPersona(); render();
 }
 async function nuovaPersona() {
   const n = $('nNome').value.trim(); if (!n) return;
@@ -834,25 +834,25 @@ const rapTot = r => r2(Object.entries(r).reduce((s, [v, q]) => s + q * prezzo(v)
 const rapTxt = r => Object.entries(r).map(([v, q]) => emoji(v) + (q > 1 ? '×' + q : '')).join(' ');
 function renderRapida() {
   const c = $('rapida'), t = rapTot(S.rap), u = S.rapUlt; c.style.display = liv() && S.cfg.url && S.listino.length ? '' : 'none';
-  c.innerHTML = `<div class="rtit"><b>⚡ Paga subito</b>${t ? '<button id="rapX">Svuota</button>' : u ? `<span>${rapTxt(u.voci)} ${eur(u.tot)} <button id="rapAnn">↩️ Annulla</button></span>` : '<span>prende, paga e va</span>'}</div>
+  c.innerHTML = `<div class="rtit"><b>⚡ Paga subito</b>${t ? '<button id="rapX">Svuota</button>' : u ? `<span>${u.metodo === 'satispay' ? '📱 ' : ''}${rapTxt(u.voci)} ${eur(u.tot)} <button id="rapAnn">↩️ Annulla</button></span>` : '<span>prende, paga e va</span>'}</div>
     <div class="rap">${S.listino.map(l => `<button data-r="${esc(l.voce)}" aria-label="${esc(l.voce)}" class="${S.rap[l.voce] ? 'on' : ''}"><span>${esc(l.emoji)}</span><small>${eur(l.prezzo)}</small>${S.rap[l.voce] ? `<i>${S.rap[l.voce]}</i>` : ''}</button>`).join('')}</div>` +
-    (t ? `<button class="g" id="rapVai" style="width:100%;margin-top:10px;font-size:18px">💵 Incassa ${eur(t)}</button>` : '');
+    (t ? `<div class="row" style="margin-top:10px;align-items:stretch"><button class="g" id="rapVai" style="flex:1;font-size:17px">💵 Contanti<br>${eur(t)}</button><button id="rapSat" style="flex:1;font-size:17px;background:#4a2c8f">📱 Satispay<br>${eur(t)}</button></div>` : '');
   c.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { vibra(); S.rap[b.dataset.r] = (S.rap[b.dataset.r] || 0) + 1; renderRapida(); });
-  if (t) { $('rapVai').onclick = incassaRapida; $('rapX').onclick = () => { S.rap = {}; renderRapida(); }; }
+  if (t) { $('rapVai').onclick = () => incassaRapida('contanti'); $('rapSat').onclick = () => incassaRapida('satispay'); $('rapX').onclick = () => { S.rap = {}; renderRapida(); }; }
   else if (u) $('rapAnn').onclick = annullaRapida;
 }
-function scriviRapida(voci, tot, segno) {
+function scriviRapida({ voci, tot, metodo }, segno) {
   Object.entries(voci).forEach(([voce, q]) => accoda({ tipo: 'mov', nome: BANCO, voce, qta: segno * q }, true));
-  accoda({ tipo: 'pag', nome: BANCO, importo: segno * tot }, true);
+  accoda({ tipo: 'pag', nome: BANCO, importo: segno * tot, metodo }, true);
 }
-async function incassaRapida() {
+async function incassaRapida(metodo) {
   const voci = S.rap, tot = rapTot(voci); if (!(tot > 0)) return;
-  S.rap = {}; S.rapUlt = { voci, tot }; scriviRapida(voci, tot, 1); render();
-  await flush(); toast(S.queue.length ? '💾 Salvato sul telefono, invio appena c\'è rete' : `💵 Incassati ${eur(tot)}`);
+  S.rap = {}; S.rapUlt = { voci, tot, metodo }; scriviRapida(S.rapUlt, 1); render();
+  await flush(); toast(S.queue.length ? '💾 Salvato sul telefono, invio appena c\'è rete' : `${metodo === 'satispay' ? '📱 Satispay' : '💵 Contanti'}: incassati ${eur(tot)}`);
 }
 async function annullaRapida() {
   const u = S.rapUlt; if (!u) return;
-  S.rapUlt = null; scriviRapida(u.voci, u.tot, -1); render();
+  S.rapUlt = null; scriviRapida(u, -1); render();
   await flush(); toast(`↩️ Annullati ${eur(u.tot)}`);
 }
 function renderBanco() {
@@ -900,7 +900,7 @@ function renderPersona() {
 const nb1 = s => s.replace(/\s(?=€)/g, '\u00a0');
   $('pIns').textContent = !nb ? 'Seleziona le consumazioni' : nb1(r2(bt) > 0 ? `📒 Sul conto ${eur(bt)}` : `✅ Inserisci ${nb} consumazion${nb > 1 ? 'i' : 'e'} (${bt >= 0 ? '+' : '−'}${eur(Math.abs(bt))})`);
   $('pIns').style.background = r2(bt) > 0 ? '#a35a00' : '';
-  $('pPaga').style.display = r2(bt) > 0 ? '' : 'none'; $('pPaga').textContent = nb1(`💵 Paga subito ${eur(bt)}`);
+  $('pPaga').style.display = r2(bt) > 0 ? '' : 'none'; $('pPagaT').textContent = `oppure paga subito ${eur(bt)} con:`;
   $('pSaldo').innerHTML = saldoHtml(sd);
   $('pImp').placeholder = sd < 0 ? 'Per saldare: ' + eur(-sd) : '€';
 }
@@ -924,11 +924,16 @@ const TIPI_CASSA = {
   fondo: { ic: '💰', tit: 'Aggiungi al fondo cassa', tasto: '+ Aggiungi', mot: 'Nota (facoltativa)', es: 'Es. fondo iniziale', rapidi: ['Fondo iniziale', 'Resto della spesa'] },
   conteggio: { ic: '🧮', tit: 'Conta la cassa', tasto: '🧮 Registra il conteggio', mot: 'Nota (facoltativa)', es: 'Es. conta di fine mese', rapidi: [] }
 };
+/* Satispay del bar: non sono in cassa, sono arrivati a chi li ha segnati */
+function cassaSat(o) {
+  const L = Object.entries(o || {}).filter(x => r2(x[1])).sort((a, b) => b[1] - a[1]);
+  return L.length ? `<br><br>📱 Satispay, non in cassa: <b>${eur(r2(L.reduce((s, x) => s + x[1], 0)))}</b>${L.map(([n, v]) => `<br>${n ? qTag(n) + esc(n) : 'non indicato'}: ${eur(v)}`).join('')}` : '';
+}
 function renderCassa() {
   const c = S.cassa; $('cassaCard').style.display = c && liv() ? '' : 'none'; if (!c || !liv()) return;
   const L = S.cassaTutti ? c.ultimi : c.ultimi.slice(0, 5);
   $('cassaCard').innerHTML = `<h3>💰 Fondo cassa</h3><div class="sub" style="margin:0">In cassa</div><div class="big" ${c.saldo < 0 ? 'style="color:#ff5252"' : ''}>${eur(c.saldo)}</div>
-    <div class="sub" style="margin:6px 0 12px">Fondo ${eur(c.fondo)} · versamenti ${eur(c.versamenti)} · prelievi ${eur(c.prelievi)}${c.conteggi ? ` · differenze di conta ${eur(c.conteggi)}` : ''}</div>
+    <div class="sub" style="margin:6px 0 12px">Fondo ${eur(c.fondo)} · incassi in contanti ${eur(c.versamenti)} · prelievi ${eur(c.prelievi)}${c.conteggi ? ` · differenze di conta ${eur(c.conteggi)}` : ''}${cassaSat(c.satispay)}</div>
     <div class="row"><button class="p" style="flex:1" onclick="apriCassa('prelievo')">− Prelievo</button><button class="g" style="flex:1" onclick="apriCassa('fondo')">+ Fondo</button><button onclick="apriCassa('conteggio')">🧮 Conta</button></div>` +
     (L.length ? `<table style="margin-top:12px">${L.map(m => `<tr><td>${(TIPI_CASSA[m.tipo] || {}).ic || ''} ${esc(m.motivo || { fondo: 'Fondo cassa', conteggio: 'Conteggio', prelievo: 'Prelievo' }[m.tipo] || m.tipo)}<br><small style="color:var(--mut)">${esc(m.quando)}${m.chi ? ' · ' + qTag(m.chi) + esc(m.chi) : ''}</small></td><td class="n" style="white-space:nowrap"><span class="${m.importo < 0 ? 'neg' : 'pos'}">${m.importo < 0 ? '−' : '+'}${eur(Math.abs(m.importo))}</span></td></tr>`).join('')}</table>` : '') +
     (c.ultimi.length > 5 ? `<button style="width:100%;margin-top:8px" onclick="S.cassaTutti=!S.cassaTutti;renderCassa()">${S.cassaTutti ? 'Mostra meno' : 'Mostra tutti i movimenti'}</button>` : '');

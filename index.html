@@ -314,12 +314,16 @@ tr.pers{cursor:pointer}
     <div class="sub">Borsellino lotterie, separato dal conto del bar</div>
     <div class="tot"><span>Saldo lotterie</span><span id="bSaldo"></span></div>
     <div id="bDett"></div>
-    <label>Versamento</label>
+    <label id="bImpL">Importo</label>
     <input id="bImp" type="number" inputmode="decimal" step="0.5" min="0" placeholder="€">
+    <label>Arrivati a (chi ha preso i soldi)</label>
+    <select id="bA"></select>
     <div class="row" style="margin-top:8px">
-      <button class="g bv" style="flex:1" onclick="versaBor(1,'contanti')">Versa contanti</button>
-      <button class="bv" style="flex:1;background:#4a2c8f" onclick="versaBor(1,'satispay')">Versa Satispay</button>
+      <button class="bv" id="bSat" style="flex:1;background:#4a2c8f" onclick="versaBor(1,'satispay')">📱 Satispay</button>
+      <button class="g bv" id="bCon" style="flex:1" onclick="versaBor(1,'contanti')">💵 Contanti</button>
     </div>
+    <button class="bv" id="bDeb" style="width:100%;margin-top:8px;background:#a35a00" onclick="lotSulBar(1)">☕ Metti sul conto del bar</button>
+    <button class="bv" id="bTorna" style="width:100%;margin-top:8px" onclick="lotSulBar(-1)"></button>
     <button class="bv s1" style="width:100%;margin-top:8px" onclick="versaBor(-1,'reso')">Rendi o correggi (toglie dal saldo)</button>
     <button class="bv" id="bBar" style="width:100%;margin-top:8px" onclick="borAlBar()">☕ Aggiungi al credito del bar</button>
     <div class="sub" id="bBarNota" style="margin:6px 0 0"></div>
@@ -672,7 +676,7 @@ const perGrado = (a, b) => rank(a) - rank(b) || a.localeCompare(b);
 const qTag = n => qual(n) ? `<span class="q">${esc(qual(n))}</span>` : '';
 const qTxt = n => (qual(n) ? qual(n) + ' ' : '') + n;
 const prezzo = v => (S.listino.find(l => l.voce === v) || {}).prezzo || 0;
-const emoji = v => (S.listino.find(l => l.voce === v) || {}).emoji || '•';
+const emoji = v => v === 'Lotteria' ? '🎟️' : (S.listino.find(l => l.voce === v) || {}).emoji || '•';
 function totNome(agg, n) { return Object.entries(agg[n] || {}).reduce((s, [v, q]) => s + q * prezzo(v), 0); }
 
 /* ---------- Rete ---------- */
@@ -1006,10 +1010,16 @@ function borHtml() {
   const deb = r2(nomi.reduce((s, n) => s + Math.max(0, -B[n].saldo), 0)), cre = r2(nomi.reduce((s, n) => s + Math.max(0, B[n].saldo), 0));
   return `<div class="card"><h3>👛 Borsellino lotterie</h3>
     <div class="row" style="justify-content:space-between"><div><div class="sub" style="margin:0">Da versare</div><div class="big" style="color:#ff5252">${eur(deb)}</div></div><div><div class="sub" style="margin:0">Crediti</div><div class="big" style="color:var(--ok)">${eur(cre)}</div></div></div>
+    ${borTot()}
     ${nomi.length ? `<table>${nomi.map(n => `<tr class="pers" data-b="${esc(n)}"><td>${qTag(n)}${esc(n)}</td><td class="n">${saldoHtml2(B[n].saldo)}</td></tr>`).join('')}</table>` : '<div class="empty">Nessun movimento</div>'}
     <div class="row s1" style="margin-top:12px"><input id="bNuovo" list="dlBor" placeholder="Altro nome da ricaricare" autocomplete="off"><button onclick="const n=$('bNuovo').value.trim().replace(/\\s+/g,' ');if(n)apriBor(n)">Apri</button></div>
     <datalist id="dlBor">${S.personale.map(p => `<option value="${esc(p.nome)}">`).join('')}</datalist>
     <button class="p s1" style="width:100%;margin-top:8px" onclick="condividiBor()">📤 Condividi chi deve versare</button></div>`;
+}
+/* quanto è arrivato, a chi, e quanto è finito sul conto del bar */
+function borTot() {
+  const T = ((S.bor || {}).totali || []).slice().sort((a, b) => b.tot - a.tot);
+  return T.length ? `<div class="sub" style="margin:8px 0 12px">${T.map(x => `${esc(METBOR[x.metodo] || 'altro')}${x.a ? ' a ' + esc(x.a) : ''}: <b>${eur(x.tot)}</b>`).join('<br>')}</div>` : '';
 }
 const saldoHtml2 = s => s < 0 ? `<span class="neg">deve ${eur(-s)}</span>` : s > 0 ? `<span class="pos">credito ${eur(s)}</span>` : '<span class="zero">in pari</span>';   // senza la soglia del bar
 function apriBor(n) {
@@ -1021,23 +1031,47 @@ function renderBor() {
   $('bNome').innerHTML = '👛 ' + qTag(S.borCur) + esc(S.borCur);
   $('bSaldo').innerHTML = saldoHtml2(b.saldo);
   $('bImp').placeholder = b.saldo < 0 ? 'Per saldare: ' + eur(-b.saldo) : '€';
+  const ric = [...S.personale].sort((x, y) => !!y.ruolo - !!x.ruolo || x.nome.localeCompare(y.nome)), di = S.ricev || S.cfg.barista || '';
+  $('bA').innerHTML = '<option value="">— non indicato —</option>' + ric.map(p => `<option ${p.nome === di ? 'selected' : ''}>${esc(p.nome)}</option>`).join('');
   aggBorBar(b.saldo);
   const mov = ((S.bor || {}).ultimi || []).filter(m => m.nome === S.borCur);
   $('bDett').innerHTML = `<div class="sub">Numeri ${eur(b.add)} · versati ${eur(b.vers)}</div>` +
     Object.entries(per).map(([l, a]) => `<div style="margin-bottom:8px"><b>${esc(l)}</b><br>${esc(a.join(', '))}</div>`).join('') +
-    mov.map(m => `<div class="sub" style="margin:0 0 4px">${esc(m.quando)} · ${eur(m.importo)} ${esc(m.metodo)}${m.barista ? ' · ' + esc(m.barista) : ''}</div>`).join('');
+    mov.map(m => `<div class="sub" style="margin:0 0 4px">${esc(m.quando)} · ${eur(m.importo)} ${esc(METBOR[m.metodo] || m.metodo)}${m.a ? ' a ' + esc(m.a) : ''}${m.barista ? ' · ' + esc(m.barista) : ''}</div>`).join('');
 }
+const METBOR = { satispay: '📱 Satispay', contanti: '💵 contanti', reso: 'reso o correzione', 'al bar': '☕ passati al credito del bar', 'conto bar': '☕ sul conto del bar' };
 async function versaBor(segno, metodo) {
-  const v = r2(parseFloat(String($('bImp').value).replace(',', '.')));
-  if (!(v > 0)) { toast('Importo non valido'); return; }
-  const nome = S.borCur, k = [nome, segno * v, metodo].join('|');
+  const v = borImp(segno > 0);
+  if (!(v > 0)) { toast('Scrivi l\'importo'); return; }
+  const a = segno > 0 ? $('bA').value : '', nome = S.borCur, k = [nome, segno * v, metodo, a].join('|');
   if (!S.borTx || S.borTx.k !== k) S.borTx = { k, id: uid() };          // stesso id se si riprova dopo un errore di rete: niente doppioni
   document.querySelectorAll('.bv').forEach(b => b.disabled = true);
   try {
-    const j = await post({ action: 'versaBorsellino', id: S.borTx.id, nome, importo: segno * v, metodo, barista: S.cfg.barista });
+    const j = await post({ action: 'versaBorsellino', id: S.borTx.id, nome, importo: segno * v, metodo, a, barista: S.cfg.barista });
+    if (segno > 0) { S.ricev = a; LS.set('ricev', a); }
     S.borTx = null; S.lot = j.lotterie; LS.set('lotterie', S.lot); $('bImp').value = '';
     if (S.borCur === nome) renderBor();
-    renderLot(); toast(`👛 ${nome}: ${segno > 0 ? 'versati' : 'tolti'} ${eur(v)}`);
+    renderLot(); toast(`👛 ${nome}: ${segno > 0 ? 'versati' : 'tolti'} ${eur(v)}${a ? ' a ' + a : ''}`);
+  } catch (e) { avvisoScript(e.message); }
+  finally { document.querySelectorAll('.bv').forEach(b => b.disabled = false); }
+}
+S.ricev = LS.get('ricev', '');
+/* importo scritto; se il campo è vuoto e si può, tutto il debito */
+function borImp(tutto) { const t = String($('bImp').value).trim(), s = borSaldo(); return t ? r2(parseFloat(t.replace(',', '.'))) : tutto && s < 0 ? r2(-s) : 0; }
+/* --- il debito delle lotterie diventa una voce "Lotteria" sul conto del bar, o torna indietro --- */
+const borSulBar = () => ((S.bor || {}).sulBar || {})[S.borCur] || 0;
+async function lotSulBar(segno) {
+  const nome = S.borCur, v = segno > 0 ? borImp(true) : borSulBar(), max = segno > 0 ? -borSaldo() : v;
+  if (!(v > 0)) { toast('Scrivi l\'importo'); return; }
+  if (v > max) { toast(`Deve solo ${eur(max)}`); return; }
+  const k = [nome, segno * v, 'sulbar'].join('|');
+  if (!S.borTx || S.borTx.k !== k) S.borTx = { k, id: uid() };
+  document.querySelectorAll('.bv').forEach(b => b.disabled = true);
+  try {
+    const j = await post({ action: 'lotteriaSulBar', id: S.borTx.id, nome, importo: segno * v, barista: S.cfg.barista });
+    S.borTx = null; S.lot = j.lotterie; LS.set('lotterie', S.lot); $('bImp').value = '';
+    if (S.borCur === nome) renderBor();
+    renderLot(); toast(segno > 0 ? `☕ ${nome}: ${eur(v)} sul conto del bar` : `👛 ${nome}: ${eur(v)} tornati sul borsellino`); carica();
   } catch (e) { avvisoScript(e.message); }
   finally { document.querySelectorAll('.bv').forEach(b => b.disabled = false); }
 }
@@ -1046,7 +1080,12 @@ function aggBorBar(saldo) {
   const t = String($('bImp').value).trim(), v = t ? r2(parseFloat(t.replace(',', '.'))) : saldo, ok = saldo > 0 && v > 0 && v <= saldo;
   $('bBar').style.opacity = ok ? 1 : .45;
   $('bBar').textContent = ok ? `☕ Aggiungi ${eur(v)} al credito del bar` : '☕ Aggiungi al credito del bar';
-  $('bBarNota').textContent = saldo > 0 ? `Puoi spostare fino a ${eur(saldo)}. Campo vuoto = tutto.` : 'Si può usare quando avanza credito: prima registra il versamento, poi sposta il resto al bar.';
+  $('bBar').style.display = saldo > 0 ? '' : 'none';
+  $('bBarNota').textContent = saldo > 0 ? `Puoi spostare fino a ${eur(saldo)}. Campo vuoto = tutto.` : saldo < 0 ? 'Campo vuoto = tutto. "Sul conto del bar": il debito esce da qui e lo trovi in 💶 Conti.' : '';
+  const d = borImp(true), q = d > 0 ? ' ' + eur(d).replace(' ', '\u00a0') : '', sb = borSulBar();
+  $('bSat').textContent = '📱 Satispay' + q; $('bCon').textContent = '💵 Contanti' + q;
+  $('bDeb').style.display = saldo < 0 ? '' : 'none'; $('bDeb').textContent = `☕ Metti${q} sul conto del bar`;
+  $('bTorna').style.display = sb > 0 ? '' : 'none'; $('bTorna').textContent = `↩️ Riporta qui ${eur(sb)} dal conto del bar`;
   return ok ? v : 0;
 }
 const borSaldo = () => (borsellini()[S.borCur] || { saldo: 0 }).saldo;
@@ -1117,6 +1156,7 @@ function renderLotDett(l) {
           <button style="flex:1" onclick="apriLot('${esc(l.id)}', true)">🏆 ${premi.length ? 'Modifica premi' : 'Aggiungi premi'}</button>
           ${daLeggere ? `<button class="p" style="flex:1" id="btLeggi" onclick="leggiEstr('${esc(l.id)}')">📡 Leggi estrazione</button>` : ''}
         </div>
+        ${premi.length ? `<button id="btPdf" style="width:100%;margin-top:8px${estrCompleta(l) ? ';background:#1b5e20' : ';opacity:.5'}" onclick="pdfEstrazione('${esc(l.id)}')">📄 ${estrCompleta(l) ? 'PDF premi ed estrazione (A4)' : 'PDF: pronto quando ci sono tutti gli estratti'}</button>` : ''}
       </div>
     </div>
     <div class="B">
@@ -1139,6 +1179,7 @@ function renderLotDett(l) {
     selPulisci(); Object.entries(N).forEach(([n, x]) => { if (x.nome === r.dataset.nm) S.sel.add(+n); }); renderLot(); renderSel();
   });
   renderSel();
+  if (estrCompleta(l)) caricaPdf().catch(() => {});   // così al tocco il PDF è già pronto
 }
 function apriLot(id, premi) {
   const l = id ? S.lot.find(x => x.id === id) : null;
@@ -1172,6 +1213,72 @@ async function salvaLot() {
     S.lot = j.lotterie; LS.set('lotterie', S.lot); S.lotSel = j.id || b.id;
     chiudi(); renderLot(); toast('Lotteria salvata ✓');
   } catch (e) { avvisoScript('Non salvata: ' + e.message); }
+}
+/* --- foglio A4 con premi, estratti, vincitori e tabellone --- */
+const estrCompleta = l => !!(l.ruota && l.data && (l.premi || []).length && l.premi.every(p => p.vincente));
+let libPdf = null;
+const caricaPdf = () => libPdf = libPdf || new Promise((ok, no) => {
+  if (window.jspdf) return ok();
+  const s = document.createElement('script'); s.src = 'lib/jspdf.umd.min.js'; s.onload = ok;
+  s.onerror = () => { libPdf = null; s.remove(); no(new Error('Serve la rete per preparare il PDF')); };
+  document.head.appendChild(s);
+});
+function creaPdf(l) {
+  const d = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' }), N = l.numeri || {}, W = 210, M = 15, R = [183, 28, 28];
+  const pul = s => String(s || '').replace(/[’‘]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-').replace(/[^\x20-\x7e\xa0-\xff€]/g, '').replace(/\s+/g, ' ').trim();
+  const font = (n, b, c) => { d.setFont('helvetica', b ? 'bold' : 'normal'); d.setFontSize(n); d.setTextColor(...(c || [25, 25, 25])); };
+  // scrive su una riga sola: se non ci sta rimpicciolisce, non spezza i nomi
+  const testo = (s, x, y, max, n, o = {}) => { s = pul(s); font(n, o.b, o.c); while (n > (o.min || 5) && d.getTextWidth(s) > max) d.setFontSize(n -= .25); d.text(s, x, y, { align: o.al || 'left' }); };
+  d.setProperties({ title: pul(l.nome) + ' - estrazione' });
+  d.setFillColor(...R); d.rect(0, 0, W, 34, 'F');
+  testo(l.nome, W / 2, 16, W - 2 * M, 25, { b: 1, c: [255, 255, 255], al: 'center' });
+  testo(`Estrazione del ${dIt(l.data)} - Ruota di ${l.ruota}`, W / 2, 26, W - 2 * M, 14, { c: [255, 255, 255], al: 'center' });
+  // numeri estratti
+  const P = l.premi, n = P.length;
+  testo('NUMERI ESTRATTI', W / 2, 43, 100, 11, { b: 1, c: [110, 110, 110], al: 'center' });
+  P.forEach((p, i) => {
+    const x = W / 2 + (i - (n - 1) / 2) * 27; d.setFillColor(...R); d.circle(x, 56, 9.5, 'F');
+    testo(p.vincente, x, 58.9, 18, 23, { b: 1, c: [255, 255, 255], al: 'center' }); testo(`${i + 1}°`, x, 70.5, 18, 10, { c: [110, 110, 110], al: 'center' });
+  });
+  // premi e vincitori
+  let y = 77; const c = [M, M + 14, M + 91, M + 110], h = 13;
+  d.setFillColor(235, 235, 235); d.rect(M, y, W - 2 * M, 8, 'F');
+  ['', 'Premio', 'N.', 'Vincitore'].forEach((t, i) => testo(t, c[i] + (i === 2 ? 7 : 2), y + 5.5, 60, 11, { b: 1, al: i === 2 ? 'center' : 'left' }));
+  y += 8;
+  P.forEach((p, i) => {
+    const w = N[p.vincente]; d.setDrawColor(205, 205, 205); d.setLineWidth(.2); d.line(M, y + h, W - M, y + h);
+    testo(`${i + 1}°`, c[0] + 3, y + 8.6, 11, 15, { b: 1, c: R });
+    testo(p.desc || 'Premio ' + (i + 1), c[1] + 2, y + 8.4, 75, 13, { min: 7 });
+    testo(p.vincente, c[2] + 7, y + 8.6, 16, 15, { b: 1, al: 'center' });
+    testo(w ? qTxt(w.nome) : 'Numero non venduto', c[3] + 2, y + 8.4, W - M - c[3] - 4, 13, { b: !!w, min: 7, c: w ? null : [130, 130, 130] });
+    y += h;
+  });
+  // tabellone: tutti i 90 numeri
+  y += 9; testo('TABELLONE', M, y, 100, 11, { b: 1, c: [110, 110, 110] });
+  const vin = {}; P.forEach((p, i) => vin[p.vincente] = i + 1);
+  const venduti = Object.keys(N).length; testo(`${venduti} numeri venduti su 90`, W - M, y, 80, 10, { c: [110, 110, 110], al: 'right' });
+  y += 3; const cw = (W - 2 * M) / 9, ch = Math.min(12, (282 - y) / 10);
+  for (let k = 1; k <= 90; k++) {
+    const x = M + (k - 1) % 9 * cw, yy = y + Math.floor((k - 1) / 9) * ch, v = vin[k], bi = v ? [255, 255, 255] : null;
+    d.setDrawColor(170, 170, 170); d.setFillColor(...(v ? R : [255, 255, 255])); d.rect(x, yy, cw, ch, 'FD');
+    testo(k, x + 1.6, yy + 4.6, 10, 11, { b: 1, c: bi }); if (v) testo(`${v}° premio`, x + cw - 1.4, yy + 4.3, 11, 7, { b: 1, c: bi, al: 'right' });
+    if (N[k]) { const q = pul(N[k].nome), g = cognome(q), ini = q.slice(g.length).trim(); testo(g + (ini ? ' ' + ini[0] + '.' : ''), x + cw / 2, yy + ch - 2, cw - 2, 8, { c: bi, al: 'center' }); }
+  }
+  testo(`Stampato il ${dIt(oggi())} con Barcollo`, W / 2, 291, 180, 8, { c: [130, 130, 130], al: 'center' });
+  return d.output('blob');
+}
+async function pdfEstrazione(id) {
+  const l = S.lot.find(x => x.id === id); if (!l) return;
+  if (!estrCompleta(l)) { const m = (l.premi || []).filter(p => !p.vincente).length; toast(`Manca${m === 1 ? ' 1 estratto' : 'no ' + m + ' estratti'}: il PDF si fa quando ci sono tutti`); return; }
+  try {
+    await caricaPdf();
+    const f = new File([creaPdf(l)], `Estrazione ${l.nome.replace(/[^\wÀ-ÿ -]/g, '').trim() || 'lotteria'} ${l.data}.pdf`, { type: 'application/pdf' });
+    if (matchMedia('(pointer:coarse)').matches && navigator.canShare && navigator.canShare({ files: [f] })) {   // telefono: salva, stampa o manda
+      try { await navigator.share({ files: [f] }); return; } catch (e) { if (e.name === 'AbortError') return; }
+    }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000); toast('📄 PDF scaricato');
+  } catch (e) { toast('⚠️ ' + e.message); }
 }
 /* --- vista a schermo intero (da proiettare / tablet al bar) --- */
 function renderFs() {

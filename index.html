@@ -76,7 +76,7 @@ tr.alert td{background:#2a1515}
 .card h3{margin:0 0 10px;font-size:15px;color:var(--mut);text-transform:uppercase;letter-spacing:1px}
 label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
 .big{font-size:28px;font-weight:900}
-.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#333;padding:10px 16px;border-radius:20px;font-size:14px;z-index:90;opacity:0;transition:.25s;pointer-events:none}
+.toast{position:fixed;left:50%;top:calc(58px + env(safe-area-inset-top));transform:translateX(-50%);background:#333;padding:10px 16px;border-radius:20px;font-size:14px;z-index:90;opacity:0;transition:.25s;pointer-events:none}
 .toast.on{opacity:1}
 .pod{display:flex;gap:8px;margin-bottom:6px;align-items:center}
 .pod .bar{height:10px;background:var(--red);border-radius:5px}
@@ -187,6 +187,7 @@ tr.pers{cursor:pointer}
         <div><div class="sub" style="margin:0">Oggi</div><div class="big" id="kOggi">0 €</div></div>
       </div>
     </div>
+    <div class="card s1" id="cassaCard" style="display:none"></div>
     <div class="card" id="contoTab"></div>
     <div class="row s1">
       <button class="p" style="flex:1" onclick="condividi()">📤 Condividi lista debiti</button>
@@ -432,6 +433,21 @@ tr.pers{cursor:pointer}
   <button style="width:100%;margin-top:8px" id="lgAnn" onclick="$('ovLog').classList.remove('on')">Annulla</button>
   <div class="sub" style="margin-top:16px;text-align:center">PIN dimenticato? Chiedi un codice nuovo a chi gestisce Barcollo.</div>
 </div></div>
+
+<!-- Sheet fondo cassa -->
+<div class="ov" id="ovC" onclick="if(event.target===this)chiudi()">
+  <div class="sheet">
+    <h2 id="cTit"></h2>
+    <div class="sub" id="cSub"></div>
+    <label id="cImpL">Importo</label>
+    <input id="cImp" type="number" inputmode="decimal" step="0.5" min="0" placeholder="€">
+    <label id="cMotL">Motivo</label>
+    <input id="cMot" maxlength="120" autocomplete="off">
+    <div class="qn" id="cRapidi"></div>
+    <button class="ins" id="cVai" onclick="salvaCassa()"></button>
+    <button style="width:100%;margin-top:8px" onclick="chiudi()">Annulla</button>
+  </div>
+</div>
 
 <!-- Blocco con impronta o viso -->
 <div id="ovBio"><div>
@@ -681,7 +697,7 @@ async function carica() {
   if (!S.sess || !S.cfg.url) return;
   try {
     const j = await api({ action: 'turno', data: S.sess.data, turno: S.sess.turno });
-    S.listino = j.listino; S.personale = j.personale; S.agg = j.agg; S.pag = j.pag; S.saldi = j.saldi || {};
+    S.listino = j.listino; S.personale = j.personale; S.agg = j.agg; S.pag = j.pag; S.saldi = j.saldi || {}; S.cassa = j.cassa || null;
     S.pinAttivo = !!(j.config && j.config.pinAttivo);
     if (j.config && j.config.SogliaDebito > 0) { S.cfg.soglia = j.config.SogliaDebito; LS.set('cfg', S.cfg); }
     LS.set('listino', S.listino); LS.set('personale', S.personale);
@@ -844,6 +860,44 @@ function renderConto() {
   $('contoTab').innerHTML = nomi.length ? `<table><tr><th>Nome</th><th class="n">Saldo</th></tr>${rows}</table>` : '<div class="empty">Tutti in pari 🎉</div>';
   $('contoTab').querySelectorAll('tr[data-n]').forEach(r => r.onclick = () => apriPersona(r.dataset.n));
   $('kDeb').textContent = eur(D); $('kCre').textContent = eur(C); $('kOggi').textContent = eur(O);
+  renderCassa();
+}
+/* --- Fondo cassa: versamenti al bar + fondo aggiunto − prelievi. Serve la rete: niente coda offline, i soldi si contano una volta sola --- */
+const TIPI_CASSA = {
+  prelievo: { ic: '🔻', tit: 'Prelievo dalla cassa', tasto: '− Preleva', mot: 'Motivo', es: 'Es. spesa caffè', rapidi: ['Caffè', 'Paste', 'Piade', 'Bibite', 'Spesa'] },
+  fondo: { ic: '💰', tit: 'Aggiungi al fondo cassa', tasto: '+ Aggiungi', mot: 'Nota (facoltativa)', es: 'Es. fondo iniziale', rapidi: ['Fondo iniziale', 'Resto della spesa'] },
+  conteggio: { ic: '🧮', tit: 'Conta la cassa', tasto: '🧮 Registra il conteggio', mot: 'Nota (facoltativa)', es: 'Es. conta di fine mese', rapidi: [] }
+};
+function renderCassa() {
+  const c = S.cassa; $('cassaCard').style.display = c && liv() ? '' : 'none'; if (!c || !liv()) return;
+  const L = S.cassaTutti ? c.ultimi : c.ultimi.slice(0, 5);
+  $('cassaCard').innerHTML = `<h3>💰 Fondo cassa</h3><div class="sub" style="margin:0">In cassa</div><div class="big" ${c.saldo < 0 ? 'style="color:#ff5252"' : ''}>${eur(c.saldo)}</div>
+    <div class="sub" style="margin:6px 0 12px">Fondo ${eur(c.fondo)} · versamenti ${eur(c.versamenti)} · prelievi ${eur(c.prelievi)}${c.conteggi ? ` · differenze di conta ${eur(c.conteggi)}` : ''}</div>
+    <div class="row"><button class="p" style="flex:1" onclick="apriCassa('prelievo')">− Prelievo</button><button class="g" style="flex:1" onclick="apriCassa('fondo')">+ Fondo</button><button onclick="apriCassa('conteggio')">🧮 Conta</button></div>` +
+    (L.length ? `<table style="margin-top:12px">${L.map(m => `<tr><td>${(TIPI_CASSA[m.tipo] || {}).ic || ''} ${esc(m.motivo || { fondo: 'Fondo cassa', conteggio: 'Conteggio', prelievo: 'Prelievo' }[m.tipo] || m.tipo)}<br><small style="color:var(--mut)">${esc(m.quando)}${m.chi ? ' · ' + esc(m.chi) : ''}</small></td><td class="n" style="white-space:nowrap"><span class="${m.importo < 0 ? 'neg' : 'pos'}">${m.importo < 0 ? '−' : '+'}${eur(Math.abs(m.importo))}</span></td></tr>`).join('')}</table>` : '') +
+    (c.ultimi.length > 5 ? `<button style="width:100%;margin-top:8px" onclick="S.cassaTutti=!S.cassaTutti;renderCassa()">${S.cassaTutti ? 'Mostra meno' : 'Mostra tutti i movimenti'}</button>` : '');
+}
+function apriCassa(tipo) {
+  const T = TIPI_CASSA[tipo]; S.cTipo = tipo;
+  $('cTit').textContent = T.tit; $('cVai').textContent = T.tasto; $('cMotL').textContent = T.mot; $('cMot').placeholder = T.es;
+  $('cSub').textContent = tipo === 'conteggio' ? `Scrivi quanti soldi ci sono davvero: se è diverso da ${eur(S.cassa.saldo)} viene segnata la differenza.` : `In cassa risultano ${eur(S.cassa.saldo)}.`;
+  $('cImpL').textContent = tipo === 'conteggio' ? 'Soldi contati' : 'Importo'; $('cImp').value = $('cMot').value = '';
+  $('cRapidi').innerHTML = T.rapidi.map(x => `<button>${x}</button>`).join('');
+  $('cRapidi').querySelectorAll('button').forEach(b => b.onclick = () => { $('cMot').value = b.textContent; });
+  $('ovC').classList.add('on'); setTimeout(() => $('cImp').focus(), 120);
+}
+async function salvaCassa() {
+  const t = String($('cImp').value).trim(), v = r2(parseFloat(t.replace(',', '.'))), tipo = S.cTipo, motivo = $('cMot').value.trim();
+  if (!(v > 0 || (tipo === 'conteggio' && v === 0))) { toast('Importo non valido'); return; }
+  if (tipo === 'prelievo' && !motivo) { toast('Scrivi il motivo'); $('cMot').focus(); return; }
+  const k = [tipo, v, motivo].join('|');
+  if (!S.cTx || S.cTx.k !== k) S.cTx = { k, id: uid() };                   // stesso id se si riprova dopo un errore di rete
+  $('cVai').disabled = true;
+  try {
+    const j = await post({ action: 'cassa', id: S.cTx.id, tipo, importo: v, motivo, barista: S.cfg.barista });
+    S.cTx = null; S.cassa = j.cassa; chiudi(); renderCassa(); toast(`💰 In cassa: ${eur(j.cassa.saldo)}`);
+  } catch (e) { toast('⚠️ ' + (/fetch|network|load failed/i.test(e.message) ? 'Serve la rete: non registrato' : e.message)); }
+  finally { $('cVai').disabled = false; }
 }
 function riepilogoTesto() {
   const { saldi } = stato();

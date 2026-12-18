@@ -73,6 +73,7 @@ td.n,th.n{text-align:right}
 .warn{background:#4a1010;border:1px solid #ff5252;color:#ffcdd2;border-radius:10px;padding:10px 12px;margin-bottom:10px;font-weight:700;font-size:14px}
 tr.alert td{background:#2a1515}
 .card{background:var(--card);border-radius:var(--r);padding:14px;margin-bottom:12px}
+.pieg{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;padding:4px 0;margin:0;text-align:left;color:var(--mut);font-size:15px;font-weight:700}.pieg span{flex:1;text-transform:uppercase;letter-spacing:1px}.pieg b{font-size:15px;white-space:nowrap}.pieg i{font-style:normal;font-size:20px;color:var(--tx)}
 .card h3{margin:0 0 10px;font-size:15px;color:var(--mut);text-transform:uppercase;letter-spacing:1px}
 label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
 .big{font-size:28px;font-weight:900}
@@ -229,7 +230,7 @@ tr.pers{cursor:pointer}
       <label>URL Web App (Apps Script /exec)</label>
       <input id="sUrl" placeholder="https://script.google.com/macros/s/…/exec">
       <div class="sBarBox"><label>Nome barista (questo dispositivo)</label>
-      <input id="sBar" placeholder="Es. Pel"></div>
+      <input id="sBar" list="dlIo" placeholder="Scegli il tuo nome" autocomplete="off"><datalist id="dlIo"></datalist></div>
       <label>⚠️ Soglia alert debito (€) — uguale per tutti i telefoni</label>
       <input id="sSoglia" type="number" inputmode="decimal" step="1" placeholder="20">
       <div class="row" style="margin-top:14px">
@@ -505,6 +506,15 @@ S.token = LS.get('token', ''); S.io = LS.get('io', null); S.login = LS.get('logi
 const liv = () => !S.login ? 2 : S.io ? ({ barista: 1, gestione: 2 })[S.io.ruolo] || 0 : 0;
 const NOMI_RUOLO = { '': 'personale', barista: 'barista', gestione: 'gestione' };
 function applicaRuolo() { document.body.classList.remove('l0', 'l1', 'l2'); document.body.classList.add('l' + liv()); document.body.classList.toggle('dentro', !!S.io); }
+/* chi sta usando l'app: il login, oppure il "Nome barista" del telefono se corrisponde a una sola persona (basta l'inizio del cognome o del nome) */
+function chiSono() {
+  if (S.io) return S.io.nome;
+  const n = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim().replace(/\s+/g, ' '), q = n(S.cfg.barista), P = S.personale.map(p => p.nome);
+  if (q.length < 2) return '';
+  const uno = L => L.length === 1 ? L[0] : '';
+  return uno(P.filter(x => n(x) === q || n(x).split(' ').reverse().join(' ') === q)) || uno(P.filter(x => n(x).startsWith(q))) || uno(P.filter(x => n(x).split(' ').some(w => w.startsWith(q))));
+}
+const chiSegna = () => chiSono() || S.cfg.barista;
 function salvaIo(token, io) {
   const prima = JSON.stringify(S.io) + liv();
   S.token = token || ''; S.io = io || null; LS.set('token', S.token); LS.set('io', S.io); applicaRuolo();
@@ -732,7 +742,7 @@ async function flush(manual) {
 let flushT;
 function accoda(it, subito) {
   checkGiorno();
-  it.id = uid(); it.ts = Date.now(); it.data = S.sess.data; it.turno = S.sess.turno; it.barista = S.cfg.barista;
+  it.id = uid(); it.ts = Date.now(); it.data = S.sess.data; it.turno = S.sess.turno; it.barista = chiSegna();
   S.queue.push(it); LS.set('queue', S.queue); renderQ(); dot('wait');
   if (!subito) { clearTimeout(flushT); flushT = setTimeout(flush, 300); }
 }
@@ -796,7 +806,7 @@ function vai(v) {
   if (v === 'lot') caricaLotterie();
   renderSel();
   if (v === 'gest') apriGest();
-  if (v === 'set') { $('sUrl').value = S.cfg.url; $('sBar').value = S.cfg.barista; $('sSoglia').value = soglia(); renderQ(); }
+  if (v === 'set') { $('sUrl').value = S.cfg.url; $('sBar').value = chiSegna(); $('dlIo').innerHTML = S.personale.map(p => `<option value="${esc(p.nome)}">`).join(''); $('sSoglia').value = soglia(); renderQ(); }
 }
 function chiudi() { document.querySelectorAll('.ov').forEach(o => o.classList.remove('on')); S.cur = null; S.bozza = {}; $('pAsk').classList.remove('on'); }
 
@@ -898,7 +908,7 @@ async function salvaCassa() {
   if (!S.cTx || S.cTx.k !== k) S.cTx = { k, id: uid() };                   // stesso id se si riprova dopo un errore di rete
   $('cVai').disabled = true;
   try {
-    const j = await post({ action: 'cassa', id: S.cTx.id, tipo, importo: v, motivo, barista: S.cfg.barista });
+    const j = await post({ action: 'cassa', id: S.cTx.id, tipo, importo: v, motivo, barista: chiSegna() });
     S.cTx = null; S.cassa = j.cassa; chiudi(); renderCassa(); toast(`💰 In cassa: ${eur(j.cassa.saldo)}`);
   } catch (e) { toast('⚠️ ' + (/fetch|network|load failed/i.test(e.message) ? 'Serve la rete: non registrato' : e.message)); }
   finally { $('cVai').disabled = false; }
@@ -972,7 +982,7 @@ const icInc = i => i === 'no' ? '❌' : i === 'satispay' ? '📱' : i === 'conto
 const METODI = { si: '✅ Contanti', satispay: '📱 Satispay', conto: '👛 Borsellino', no: '❌ Da pagare' };
 const perMetodo = (nn, prezzo) => Object.keys(METODI).map(k => [k, nn.filter(x => x[1] === k).map(x => x[0]).sort((a, b) => a - b)]).filter(x => x[1].length)
   .map(([k, a]) => `<div><small style="color:var(--mut)">${METODI[k]}${prezzo ? ' · ' + eur(a.length * prezzo) : ''}</small><br>${a.join(', ')}</div>`).join('');
-S.bor = LS.get('borsellino', null);
+S.bor = LS.get('borsellino', null); S.borAp = LS.get('borAperto', false);
 S.lot = LS.get('lotterie', []); if (!Array.isArray(S.lot)) S.lot = []; S.lotSel = null; S.lotEdit = null; S.num = null; S.numInc = 'no';
 const cognome = s => { const w = String(s).trim().split(/\s+/); return w.length > 1 ? w.slice(0, -1).join(' ') : w[0]; };   // "De Lorenzi Enrico" → "De Lorenzi"
 const lotCur = () => S.lot.find(l => l.id === S.lotSel);
@@ -1008,13 +1018,14 @@ function borHtml() {
   if (!S.bor) return `<div class="card"><h3>👛 Borsellino lotterie</h3><div class="sub" style="margin:0">Si attiva quando pubblichi il nuovo Code.gs.</div></div>`;
   const B = borsellini(), nomi = Object.keys(B).sort((a, b) => B[a].saldo - B[b].saldo || a.localeCompare(b));
   const deb = r2(nomi.reduce((s, n) => s + Math.max(0, -B[n].saldo), 0)), cre = r2(nomi.reduce((s, n) => s + Math.max(0, B[n].saldo), 0));
-  return `<div class="card"><h3>👛 Borsellino lotterie</h3>
-    <div class="row" style="justify-content:space-between"><div><div class="sub" style="margin:0">Da versare</div><div class="big" style="color:#ff5252">${eur(deb)}</div></div><div><div class="sub" style="margin:0">Crediti</div><div class="big" style="color:var(--ok)">${eur(cre)}</div></div></div>
+  const ap = S.borAp;
+  return `<div class="card"><button class="pieg" aria-expanded="${ap}" onclick="S.borAp=!S.borAp;LS.set('borAperto',S.borAp);renderLot()"><span>👛 Borsellino lotterie</span>${ap ? '' : `<b class="${deb ? 'neg' : cre ? 'pos' : 'zero'}">${deb ? 'da versare ' + eur(deb) : cre ? 'crediti ' + eur(cre) : 'in pari'}</b>`}<i>${ap ? '▴' : '▾'}</i></button>${ap ? '' : '</div>'}`
+    + (!ap ? '' : `<div class="row" style="justify-content:space-between"><div><div class="sub" style="margin:0">Da versare</div><div class="big" style="color:#ff5252">${eur(deb)}</div></div><div><div class="sub" style="margin:0">Crediti</div><div class="big" style="color:var(--ok)">${eur(cre)}</div></div></div>
     ${borTot()}
     ${nomi.length ? `<table>${nomi.map(n => `<tr class="pers" data-b="${esc(n)}"><td>${qTag(n)}${esc(n)}</td><td class="n">${saldoHtml2(B[n].saldo)}</td></tr>`).join('')}</table>` : '<div class="empty">Nessun movimento</div>'}
     <div class="row s1" style="margin-top:12px"><input id="bNuovo" list="dlBor" placeholder="Altro nome da ricaricare" autocomplete="off"><button onclick="const n=$('bNuovo').value.trim().replace(/\\s+/g,' ');if(n)apriBor(n)">Apri</button></div>
     <datalist id="dlBor">${S.personale.map(p => `<option value="${esc(p.nome)}">`).join('')}</datalist>
-    <button class="p s1" style="width:100%;margin-top:8px" onclick="condividiBor()">📤 Condividi chi deve versare</button></div>`;
+    <button class="p s1" style="width:100%;margin-top:8px" onclick="condividiBor()">📤 Condividi chi deve versare</button></div>`);
 }
 /* quanto è arrivato, a chi, e quanto è finito sul conto del bar */
 function borTot() {
@@ -1031,8 +1042,8 @@ function renderBor() {
   $('bNome').innerHTML = '👛 ' + qTag(S.borCur) + esc(S.borCur);
   $('bSaldo').innerHTML = saldoHtml2(b.saldo);
   $('bImp').placeholder = b.saldo < 0 ? 'Per saldare: ' + eur(-b.saldo) : '€';
-  const ric = [...S.personale].sort((x, y) => !!y.ruolo - !!x.ruolo || x.nome.localeCompare(y.nome)), di = S.ricev || S.cfg.barista || '';
-  $('bA').innerHTML = '<option value="">— non indicato —</option>' + ric.map(p => `<option ${p.nome === di ? 'selected' : ''}>${esc(p.nome)}</option>`).join('');
+  const ric = [...S.personale].sort((x, y) => !!y.ruolo - !!x.ruolo || x.nome.localeCompare(y.nome)), di = S.io && !S.io.ruolo ? '' : chiSono() || S.ricev;   // chi incassa sono io, salvo cambiarlo; chi salda da solo lo sceglie
+  $('bA').innerHTML = '<option value="">— non indicato —</option>' + ric.map(p => `<option value="${esc(p.nome)}" ${p.nome === di ? 'selected' : ''}>${esc(p.nome)}${p.nome === chiSono() ? ' (io)' : ''}</option>`).join('');
   aggBorBar(b.saldo);
   const mov = ((S.bor || {}).ultimi || []).filter(m => m.nome === S.borCur);
   $('bDett').innerHTML = `<div class="sub">Numeri ${eur(b.add)} · versati ${eur(b.vers)}</div>` +
@@ -1047,7 +1058,7 @@ async function versaBor(segno, metodo) {
   if (!S.borTx || S.borTx.k !== k) S.borTx = { k, id: uid() };          // stesso id se si riprova dopo un errore di rete: niente doppioni
   document.querySelectorAll('.bv').forEach(b => b.disabled = true);
   try {
-    const j = await post({ action: 'versaBorsellino', id: S.borTx.id, nome, importo: segno * v, metodo, a, barista: S.cfg.barista });
+    const j = await post({ action: 'versaBorsellino', id: S.borTx.id, nome, importo: segno * v, metodo, a, barista: chiSegna() });
     if (segno > 0) { S.ricev = a; LS.set('ricev', a); }
     S.borTx = null; S.lot = j.lotterie; LS.set('lotterie', S.lot); $('bImp').value = '';
     if (S.borCur === nome) renderBor();
@@ -1068,7 +1079,7 @@ async function lotSulBar(segno) {
   if (!S.borTx || S.borTx.k !== k) S.borTx = { k, id: uid() };
   document.querySelectorAll('.bv').forEach(b => b.disabled = true);
   try {
-    const j = await post({ action: 'lotteriaSulBar', id: S.borTx.id, nome, importo: segno * v, barista: S.cfg.barista });
+    const j = await post({ action: 'lotteriaSulBar', id: S.borTx.id, nome, importo: segno * v, barista: chiSegna() });
     S.borTx = null; S.lot = j.lotterie; LS.set('lotterie', S.lot); $('bImp').value = '';
     if (S.borCur === nome) renderBor();
     renderLot(); toast(segno > 0 ? `☕ ${nome}: ${eur(v)} sul conto del bar` : `👛 ${nome}: ${eur(v)} tornati sul borsellino`); carica();
@@ -1097,7 +1108,7 @@ async function borAlBar() {
   if (!S.borTx || S.borTx.k !== k) S.borTx = { k, id: uid() };
   document.querySelectorAll('.bv').forEach(b => b.disabled = true);
   try {
-    const j = await post({ action: 'borsellinoAlBar', id: S.borTx.id, nome, importo: v, barista: S.cfg.barista });
+    const j = await post({ action: 'borsellinoAlBar', id: S.borTx.id, nome, importo: v, barista: chiSegna() });
     S.borTx = null; S.lot = j.lotterie; LS.set('lotterie', S.lot); $('bImp').value = '';
     if (S.borCur === nome) renderBor();
     renderLot(); toast(`☕ ${nome}: ${eur(v)} passati al bar`); carica();
@@ -1350,7 +1361,7 @@ async function scriviNumeri(nome) {
   const items = S.num.nums.map(n => ({ num: n, prev: S.num.prev[n] }));
   $('nmSalva').disabled = true;
   try {
-    const j = await post({ action: 'numeri', lid: l.id, items, nome, inc: S.numInc, da: S.numInc === 'conto' ? $('nmDa').value.trim().replace(/\s+/g, ' ') : '', barista: S.cfg.barista });
+    const j = await post({ action: 'numeri', lid: l.id, items, nome, inc: S.numInc, da: S.numInc === 'conto' ? $('nmDa').value.trim().replace(/\s+/g, ' ') : '', barista: chiSegna() });
     S.lot = j.lotterie; LS.set('lotterie', S.lot);
     if (nome) { S.recenti = [nome, ...S.recenti.filter(x => x !== nome)].slice(0, 8); LS.set('recenti', S.recenti); if (S.numInc !== 'mantieni') { S.lastInc = S.numInc; LS.set('lastInc', S.lastInc); } }
     chiudi(); selPulisci(); renderLot();

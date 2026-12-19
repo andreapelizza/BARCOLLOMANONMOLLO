@@ -1152,7 +1152,7 @@ async function caricaLotterie() {
     const manca = S.lot.some(l => l.stato !== 'chiusa' && l.ruota && l.data && l.data <= oggi() && !((l.premi || []).length && l.premi.every(p => p.vincente)));
     const j = manca ? await post({ action: 'lotterie' }) : await api({ action: 'lotterie', leggi: 1 });
     if (!Array.isArray(j.lotterie)) throw new Error(VECCHIO);
-    S.lot = j.lotterie; S.lotOk = true; LS.set('lotterie', S.lot); renderLot();
+    S.lot = j.lotterie; LS.set('lotterie', S.lot); renderLot();
   } catch (e) { avvisoScript(e.message); }
 }
 /* --- Borsellino lotterie: saldo = versamenti − numeri segnati 👛. Non tocca i conti del bar --- */
@@ -1858,42 +1858,31 @@ function renderGest() {
     });
   }
 }
-/* --- Punto 0: si scrive quanto deve oggi ciascuno e il conto del bar va a quella cifra. Cassa e storico non cambiano ---
- * La lotteria non si conta due volte: quella da pagare resta nelle lotterie, quella già passata sul conto del bar resta nel conto */
-S.p0 = { v: LS.get('p0', {}), conLot: LS.get('p0lot', false), saldi: {}, B: {} };
+/* --- Punto 0: si scrive quanto deve oggi ciascuno e il conto va a quella cifra. Cassa e storico non cambiano ---
+ * La cifra scritta è il conto finale, qualunque cosa ci sia dentro (anche lotteria già passata al bar) --- */
+S.p0 = { v: LS.get('p0', {}), saldi: {} };
 S.fattiP0 = LS.get('fattiP0', null);
 function tabP0() { $('gtP0').style.display = S.fattiP0 ? '' : 'none'; }
 function apriP0(nome) {   // apre l'elenco di tutti, sulla riga di una persona
   chiudi(); S.gTab = 'p0'; S.p0Vai = nome;
   document.querySelectorAll('.gtabs button').forEach(x => x.classList.toggle('on', x.dataset.g === 'p0')); vai('gest');
 }
-/* lotteria ancora da pagare: borsellino in rosso più i numeri segnati ❌ */
-function lotDeve(n) {
-  const b = S.p0.B[n]; let t = b ? Math.max(0, -b.saldo) : 0;
-  S.lot.forEach(l => Object.values(l.numeri || {}).forEach(x => { if (x.inc === 'no' && x.nome === n) t += l.prezzo || 0; }));
-  return r2(t);
-}
-/* conti di una riga: deb = debito al bar adesso, lot = lotteria a parte, sulBar = lotteria già dentro il conto del bar e non ancora pagata */
+/* deb = debito adesso, nuovo = debito scritto (negativo = credito) */
 function contoP0(n) {
-  const deb = r2(-(S.p0.saldi[n] || 0)), lot = lotDeve(n), sulBar = r2(Math.min(((S.bor || {}).sulBar || {})[n] || 0, Math.max(0, deb))), o = { deb, lot, sulBar: Math.max(0, sulBar) };
-  const x = S.p0.v[n], t = x ? String(x.t).trim() : ''; if (!t) return o;
-  const v = r2(parseFloat(t.replace(',', '.'))); if (!(v >= 0 && v <= 2000)) return Object.assign(o, { err: 'Importo non valido' });
-  const w = x.cred ? -v : v;
-  if (S.p0.conLot && !x.cred && v < lot) return Object.assign(o, { err: `Solo di lotteria deve già ${eur(lot)}` });
-  return Object.assign(o, { nuovo: r2(S.p0.conLot ? w - lot : w + o.sulBar) });
+  const o = { deb: r2(-(S.p0.saldi[n] || 0)) }, x = S.p0.v[n], t = x ? String(x.t).trim() : ''; if (!t) return o;
+  const v = r2(parseFloat(t.replace(',', '.')));
+  return Object.assign(o, v >= 0 && v <= 2000 ? { nuovo: x.cred ? -v || 0 : v } : { err: 'Importo non valido' });
 }
 const debTxt = d => d > 0 ? `deve ${eur(d)}` : d < 0 ? `credito ${eur(-d)}` : 'in pari';
 async function renderP0(veloce) {
   const c = $('gCont'), P = S.p0;
-  if (!veloce) { c.innerHTML = '<div class="empty">Carico…</div>'; await Promise.all([carica(), caricaLotterie()]); }
+  if (!veloce) { c.innerHTML = '<div class="empty">Carico…</div>'; await carica(); }
   if (S.gTab !== 'p0' || !S.g) return;
-  if (!S.fattiP0 || !S.bor) { c.innerHTML = '<div class="empty">Serve la rete per fare il punto 0</div>'; return; }
-  P.saldi = stato().saldi; P.B = borsellini(); P.visti = Object.assign({}, S.fattiP0);
+  if (!S.fattiP0) { c.innerHTML = '<div class="empty">Serve la rete per fare il punto 0</div>'; return; }
+  P.saldi = stato().saldi; P.visti = Object.assign({}, S.fattiP0);
   const L = S.g.personale.filter(p => p.attivo || r2(P.saldi[p.nome] || 0)), fatti = L.filter(p => P.visti[p.nome]).length;
   Object.keys(P.v).forEach(n => { if (!L.some(p => p.nome === n)) delete P.v[n]; });
-  c.innerHTML = `<div class="card"><h3>📌 Punto 0</h3><div class="sub">Scrivi quanto deve <b>oggi</b> ogni persona: il conto del bar va a quella cifra. Chi lasci vuoto non cambia, chi è in pari scrivi 0. La cassa e lo storico non si toccano.</div>
-    <label>Gli importi che scrivi</label>
-    <select id="p0Lot"><option value="">sono solo del bar, senza lotteria</option><option value="1" ${P.conLot ? 'selected' : ''}>comprendono la lotteria, da togliere</option></select>
+  c.innerHTML = `<div class="card"><h3>📌 Punto 0</h3><div class="sub">Scrivi quanto deve <b>oggi</b> ogni persona: il conto va a quella cifra. Chi lasci vuoto non cambia, chi è in pari scrivi 0. La cassa e lo storico non si toccano.</div>
     <div class="sub" style="margin:10px 0 0">Fatti ${fatti} su ${L.length}</div></div>
     <input id="p0Cerca" placeholder="🔍 Cerca nome…" style="margin-bottom:8px"><select style="margin-bottom:8px" aria-label="Ordine dei nomi" onchange="cambiaOrd('gest',this)">${opzOrd('gest')}</select>` +
     gruppi(L, 'gest').map(([t, M]) => ghHtml(t, M.length) + M.map(p => {
@@ -1901,7 +1890,6 @@ async function renderP0(veloce) {
       return rigaP0(p.nome, `<b>${qTag(p.nome)}${esc(p.nome)}</b>${f ? ` <small class="pos">✓ ${esc(f.quando)}</small>` : ''}`);
     }).join('')).join('') +
     `<div style="position:sticky;bottom:calc(66px + env(safe-area-inset-bottom));z-index:4;padding-top:6px"><button class="ins" id="p0Vai" style="margin:0" onclick="salvaP0()"></button></div>`;
-  $('p0Lot').onchange = e => { P.conLot = !!e.target.value; LS.set('p0lot', P.conLot); c.querySelectorAll('.p0r').forEach(aggP0); };
   $('p0Cerca').oninput = e => { const q = e.target.value.trim().toLowerCase(); c.querySelectorAll('.p0r').forEach(d => d.style.display = d.dataset.p.toLowerCase().includes(q) ? '' : 'none'); c.querySelectorAll('.gh').forEach(h => h.style.display = q ? 'none' : ''); };
   c.querySelectorAll('.p0r').forEach(d => vivaP0(d, aggP0));
   if (S.p0Vai) { const d = [...c.querySelectorAll('.p0r')].find(x => x.dataset.p === S.p0Vai); S.p0Vai = null; if (d) { d.scrollIntoView({ block: 'center' }); d.querySelector('input').focus({ preventScroll: true }); } }
@@ -1909,7 +1897,7 @@ async function renderP0(veloce) {
 function rigaP0(n, titolo) {
   const k = contoP0(n), x = S.p0.v[n] || {};
   return `<div class="p0r" data-p="${esc(n)}">${titolo}
-        <div class="sub">Bar adesso: ${debTxt(k.deb)}${k.sulBar ? ` (${eur(k.sulBar)} di lotteria)` : ''}${k.lot ? ` · 🎟️ lotteria da pagare: ${eur(k.lot)}` : ''}</div>
+        <div class="sub">Adesso: ${debTxt(k.deb)}</div>
         <div class="row"><input type="text" inputmode="decimal" maxlength="8" placeholder="€ oggi" value="${esc(x.t || '')}"><button>${x.cred ? 'credito' : 'deve'}</button></div><div class="pv"></div></div>`;
 }
 function vivaP0(d, agg) {
@@ -1928,20 +1916,18 @@ function schedaP0() {
   const f = S.fattiP0[n], t = f ? `📌 Punto 0: <b>${esc(notaP0(f))}</b>` : '📌 Punto 0: <b>da fare</b>';
   c.innerHTML = liv() === 2 ? `<button style="width:100%;margin-bottom:10px;text-align:left;border:1px solid ${f ? '#444' : 'var(--amb)'}" onclick="compilaP0()">${t}<span style="float:right">${f ? '✏️' : 'Scrivi ›'}</span></button>` : `<div class="sub">${t}</div>`;
 }
-async function compilaP0() {
+function compilaP0() {
   const c = $('pP0'), n = S.cur, P = S.p0;
-  if (!S.lotOk) { c.innerHTML = '<div class="sub">Carico la lotteria…</div>'; await caricaLotterie(); if (S.cur !== n) return; if (!S.lotOk || !S.bor) { toast('Serve la rete per fare il punto 0'); schedaP0(); return; } }
-  S.p0Ap = n; P.saldi = stato().saldi; P.B = borsellini(); P.visti = Object.assign({}, S.fattiP0); delete P.v[n];
-  c.innerHTML = rigaP0(n, '<b>📌 Punto 0: quanto deve oggi?</b>') + `<select id="p0LotP" style="margin-bottom:8px"><option value="">Importo solo del bar, senza lotteria</option><option value="1" ${P.conLot ? 'selected' : ''}>Importo con la lotteria, da togliere</option></select>
-    <div class="row" style="margin-bottom:14px"><button style="flex:1" onclick="chiudiP0()">Annulla</button><button class="g" id="p0Uno" style="flex:2" onclick="salvaP0(S.cur)"></button></div>`;
+  S.p0Ap = n; P.saldi = stato().saldi; P.visti = Object.assign({}, S.fattiP0); delete P.v[n];
+  c.innerHTML = rigaP0(n, '<b>📌 Punto 0: quanto deve oggi?</b>') + `<div class="row" style="margin-bottom:14px"><button style="flex:1" onclick="chiudiP0()">Annulla</button><button class="g" id="p0Uno" style="flex:2" onclick="salvaP0(S.cur)"></button></div>`;
   const d = c.querySelector('.p0r'), agg = d => { const k = mostraP0(d), b = $('p0Uno'); b.disabled = k.nuovo == null; b.style.opacity = b.disabled ? .5 : 1; b.textContent = '✅ Salva punto 0'; };
-  vivaP0(d, agg); $('p0LotP').onchange = e => { P.conLot = !!e.target.value; LS.set('p0lot', P.conLot); agg(d); }; d.querySelector('input').focus();
+  vivaP0(d, agg); d.querySelector('input').focus();
 }
 function chiudiP0() { delete S.p0.v[S.cur]; LS.set('p0', S.p0.v); S.p0Ap = false; schedaP0(); }
 function mostraP0(d) {
   const k = contoP0(d.dataset.p), ok = k.nuovo != null, pv = d.querySelector('.pv');
   d.classList.toggle('ok', ok); d.classList.toggle('ko', !!k.err);
-  pv.innerHTML = k.err ? `<span class="neg">${k.err}</span>` : ok ? `➜ Conto bar: <b>${debTxt(k.nuovo)}</b>${k.lot ? ` + lotteria ${eur(k.lot)} = in tutto ${debTxt(r2(k.nuovo + k.lot)).replace('deve ', '')}` : ''}` : '';
+  pv.innerHTML = k.err ? `<span class="neg">${k.err}</span>` : ok ? `➜ Il conto diventa: <b>${debTxt(k.nuovo)}</b>` : '';
   return k;
 }
 function aggP0(d) {
@@ -1952,7 +1938,7 @@ const righeP0 = () => Object.keys(S.p0.v).map(n => [n, contoP0(n)]).filter(x => 
 async function salvaP0(uno) {
   const b = $(uno ? 'p0Uno' : 'p0Vai'), R = righeP0().filter(x => !uno || x[0] === uno), P = S.p0; if (!R.length) return;
   const ko = uno ? null : Object.keys(P.v).find(n => contoP0(n).err); if (ko) { toast(`Controlla ${ko}`); return; }
-  if (!uno && !b.dataset.ok) { b.dataset.ok = 1; b.style.background = 'var(--red)'; b.textContent = `⚠️ Tocca ancora: ${R.length} cont${R.length > 1 ? 'i' : 'o'}, debiti bar ${eur(R.reduce((s, x) => s + Math.max(0, x[1].nuovo), 0))}`; return; }
+  if (!uno && !b.dataset.ok) { b.dataset.ok = 1; b.style.background = 'var(--red)'; b.textContent = `⚠️ Tocca ancora: ${R.length} cont${R.length > 1 ? 'i' : 'o'}, debiti ${eur(R.reduce((s, x) => s + Math.max(0, x[1].nuovo), 0))}`; return; }
   const items = R.map(([n, k]) => ({ nome: n, prima: k.deb, debito: k.nuovo, visto: (P.visti[n] || {}).id || '' })), k = JSON.stringify(items);
   if (!S.p0Tx || S.p0Tx.k !== k) S.p0Tx = { k, id: uid() };                // stesso id se si riprova dopo un errore di rete
   b.disabled = true;

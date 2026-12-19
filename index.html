@@ -350,6 +350,7 @@ tr.pers{cursor:pointer}
     <input id="gpNome" placeholder="Es. Rossi Mario">
     <div class="sub" id="gpAvv" style="margin-top:6px"></div>
     <label>Qualifica</label>
+    <input id="gpQCerca" placeholder="🔍 Cerca, es. sommozzatore esperto" autocomplete="off" style="margin-bottom:6px" oninput="cercaQual(this,'gpQual')">
     <select id="gpQual" onchange="aggTurnoGP()"></select>
     <label>Sede di servizio</label>
     <select id="gpSede"></select>
@@ -433,6 +434,7 @@ tr.pers{cursor:pointer}
     <label>Nome e cognome</label>
     <input id="nNome" placeholder="Es. Rossi Mario">
     <label>Qualifica</label>
+    <input id="nQCerca" placeholder="🔍 Cerca, es. sommozzatore esperto" autocomplete="off" style="margin-bottom:6px" oninput="cercaQual(this,'nQual')">
     <select id="nQual"></select>
     <label>Sede di servizio</label>
     <select id="nSede"></select>
@@ -769,7 +771,7 @@ function aBlocchi(L) { const G = new Map(); L.forEach(p => { const t = blocco(p)
 /* L = persone {nome, qualifica}; val = quanti numeri o quanto speso, dove serve */
 const ordina = (L, k, val) => ordinaCon(L, S.ord[k], val);
 function ordinaCon(L, o, val) {
-  const pos = new Map(S.ord.mano.map((n, i) => [n, i])), bl = new Map(o === 'mano' ? L.map(p => [p.nome, blocco(p)]) : []), az = (a, b) => a.nome.localeCompare(b.nome, 'it'), g = p => { const i = QUALIFICHE.indexOf(p.qualifica); return i < 0 ? 99 : i; }, st = /debito|credito|oggi/.test(o) ? stato() : null, sd = p => r2(st.saldi[p.nome] || 0);
+  const pos = new Map(S.ord.mano.map((n, i) => [n, i])), bl = new Map(o === 'mano' ? L.map(p => [p.nome, blocco(p)]) : []), az = (a, b) => a.nome.localeCompare(b.nome, 'it'), g = p => { const i = QUALIFICHE.indexOf(p.qualifica); return i < 0 ? 9999 : i; }, st = /debito|credito|oggi/.test(o) ? stato() : null, sd = p => r2(st.saldi[p.nome] || 0);
   const c = { az, grado: (a, b) => g(a) - g(b) || az(a, b), mano: (a, b) => bl.get(a.nome)[0] - bl.get(b.nome)[0] || bl.get(a.nome)[1].localeCompare(bl.get(b.nome)[1]) || (pos.has(a.nome) ? pos.get(a.nome) : 1e6) - (pos.has(b.nome) ? pos.get(b.nome) : 1e6) || g(a) - g(b) || az(a, b), debito: (a, b) => sd(a) - sd(b) || az(a, b), credito: (a, b) => sd(b) - sd(a) || az(a, b), oggi: (a, b) => totNome(st.agg, b.nome) - totNome(st.agg, a.nome) || az(a, b) }[o] || ((a, b) => val(b.nome) - val(a.nome) || az(a, b));
   return L.slice().sort(c);
 }
@@ -779,7 +781,7 @@ function gruppi(L, dove) {
   if (dove && S.ord[dove] === 'mano') return aBlocchi(ordina(L, dove));
   if (dove && S.ord[dove] !== 'sede') return [['', ordina(L, dove)]];
   const G = new Map(), CENTR = SEDI['Sede centrale'][0], ord = p => { if (pens(p)) return 950; const i = TUTTE_SEDI.indexOf(p.sede); return (!p.sede ? 900 : i < 0 ? 800 : i * 2) + (p.sede === CENTR && giorn(p) ? 1 : 0); };
-  const tOrd = p => giorn(p) || pens(p) || !p.turno || p.turno === TURNO ? '' : p.turno, rk = p => { const i = QUALIFICHE.indexOf(p.qualifica); return i < 0 ? 99 : i; };
+  const tOrd = p => giorn(p) || pens(p) || !p.turno || p.turno === TURNO ? '' : p.turno, rk = p => { const i = QUALIFICHE.indexOf(p.qualifica); return i < 0 ? 9999 : i; };
   L.slice().sort((a, b) => ord(a) - ord(b) || (a.sede || '').localeCompare(b.sede || '') || tOrd(a).localeCompare(tOrd(b)) || rk(a) - rk(b) || a.nome.localeCompare(b.nome)).forEach(p => {
     const k = pens(p) ? 'Pensionati' : !p.sede ? 'Sede da assegnare' : p.sede === CENTR ? CENTR + (giorn(p) ? ' · Giornalieri (non operativi)' : ' · Operativi · ' + (tOrd(p) ? 'Altri turni' : 'Turno ' + TURNO)) : p.sede;
     if (!G.has(k)) G.set(k, []); G.get(k).push(p);
@@ -793,20 +795,52 @@ function opzSedi(sel, vuoto) {
   const extra = sel && !TUTTE_SEDI.includes(sel) ? `<option selected>${esc(sel)}</option>` : '';       // sede scritta a mano sul foglio
   return `<option value="">${vuoto}</option>${extra}` + Object.entries(SEDI).map(([g, L]) => `<optgroup label="${g}">${L.map(x => `<option ${x === sel ? 'selected' : ''}>${esc(x)}</option>`).join('')}</optgroup>`).join('');
 }
-/* Qualifiche in ordine gerarchico, con la sigla mostrata accanto al nome. Ci sono sia quelle attuali sia quelle del d.lgs. 231/2026, in vigore dal 30/12/2026 */
-const QUAL = {
-  'Dirigenti': { COM: 'Comandante', DS: 'Dirigente superiore', PD: 'Primo dirigente' },
-  'Direttivi': { DVD: 'Direttore vicedirigente', DIR: 'Direttore', VD: 'Vicedirettore', DCS: 'Direttore coordinatore speciale', DCA: 'Direttore coordinatore aggiunto', DA: 'Direttore aggiunto', VDA: 'Vicedirettore aggiunto' },
-  'Ispettori': { SDA: 'Sostituto direttore antincendi', IAC: 'Ispettore antincendi coordinatore', ICA: 'Ispettore antincendi capo', IAE: 'Ispettore antincendi esperto', IA: 'Ispettore antincendi', VI: 'Viceispettore antincendi' },
-  'Ispettori logistico-gestionali': { ILGC: 'Ispettore logistico-gestionale coordinatore', ILGE: 'Ispettore logistico-gestionale esperto', ILG: 'Ispettore logistico-gestionale' },
-  'Capi': { CR: 'Capo reparto', CSE: 'Capo squadra esperto', CS: 'Capo squadra' },
-  'Vigili': { VC: 'Vigile coordinatore', VE: 'Vigile esperto', VF: 'Vigile del fuoco', VV: 'Vigile volontario' },
-  'Altri': { PENS: 'Pensionato' }
-};
-const QUALIFICHE = Object.values(QUAL).flatMap(g => Object.keys(g));
-const opzQual = '<option value="">Altro / esterno</option>' + Object.entries(QUAL).map(([g, q]) => `<optgroup label="${g}">${Object.entries(q).map(([s, n]) => `<option value="${s}">${s === 'PENS' ? n : s + ' · ' + n}</option>`).join('')}</optgroup>`).join('');
-$('gpQual').innerHTML = $('nQual').innerHTML = opzQual;
-const rank = n => { const i = QUALIFICHE.indexOf(qual(n)); return i < 0 ? 99 : i; };
+/* Tutte le qualifiche del Corpo, dal ruolo di anzianità 2026, più quelle del d.lgs. 231/2026 in vigore dal 30/12/2026. [sigla, nome, livello]
+ * Il livello serve per l'ordine per grado: un sommozzatore vigile esperto sta con gli altri vigili esperti, non in fondo */
+const QUAL = (() => {
+  const G = {}, add = (g, L) => G[g] = L;
+  const DIRET = [['DVD', 'Direttore vicedirigente', 5], ['DIR', 'Direttore', 6], ['VD', 'Vicedirettore', 7]], SPEC = [['DCS', 'Direttore coordinatore speciale', 8], ['DSP', 'Direttore speciale', 9], ['VDS', 'Vicedirettore speciale', 10]];
+  const BASE = [['CR', 'capo reparto', 20], ['CSE', 'capo squadra esperto', 21], ['CS', 'capo squadra', 22], ['VC', 'vigile del fuoco coordinatore', 23], ['VE', 'vigile del fuoco esperto', 24], ['VF', 'vigile del fuoco', 25]];
+  add('Vigili', [['VC', 'Vigile coordinatore', 23], ['VE', 'Vigile esperto', 24], ['VF', 'Vigile del fuoco', 25]]);
+  add('Capi', [['CR', 'Capo reparto', 20], ['CSE', 'Capo squadra esperto', 21], ['CS', 'Capo squadra', 22]]);
+  add('Ispettori antincendi', [['SDA', 'Sostituto direttore antincendi', 14], ['IAC', 'Ispettore antincendi coordinatore', 15], ['ICA', 'Ispettore antincendi capo', 16], ['IAE', 'Ispettore antincendi esperto', 17], ['IA', 'Ispettore antincendi', 18], ['VI', 'Viceispettore antincendi', 19]]);
+  add('Direttivi', DIRET);
+  add('Direttivi speciali', SPEC);
+  add('Direttivi aggiunti', [['DCA', 'Direttore coordinatore aggiunto', 11], ['DA', 'Direttore aggiunto', 12], ['VDA', 'Vicedirettore aggiunto', 13]]);
+  add('Dirigenti', [['DG', 'Dirigente generale', 1], ['COM', 'Comandante', 2], ['DS', 'Dirigente superiore', 3], ['PD', 'Primo dirigente', 4]]);
+  add('Volontari', [['FTV', 'Funzionario tecnico volontario', 19], ['CRV', 'Capo reparto volontario', 20], ['CSV', 'Capo squadra volontario', 22], ['VV', 'Vigile volontario', 26]]);
+  const isp = (g, x, n) => add(g, [[x + 'C', `Ispettore ${n} coordinatore`, 15], [x + 'E', `Ispettore ${n} esperto`, 17], [x, `Ispettore ${n}`, 18]]);
+  isp('Ispettori logistico-gestionali', 'ILG', 'logistico-gestionale'); isp('Ispettori informatici', 'IINF', 'informatico'); isp('Ispettori tecnico-scientifici', 'ITS', 'tecnico-scientifico'); isp('Ispettori sanitari', 'ISAN', 'sanitario');
+  add('Operatori e assistenti', [['ASS', 'Assistente', 27], ['OPE', 'Operatore esperto', 28], ['OP', 'Operatore', 29]]);
+  const dir = (g, x, n, L) => add(g, L.map(([q, t, l]) => [x + '-' + q, t + ' ' + n, l])), DS = ['DS', 'Dirigente superiore', 3], PD = ['PD', 'Primo dirigente', 4];
+  dir('Direttivi e dirigenti logistico-gestionali', 'LG', 'logistico-gestionale', [PD, ...DIRET, ...SPEC]); dir('Direttivi e dirigenti informatici', 'INF', 'informatico', [PD, ...DIRET, ...SPEC]);
+  dir('Direttivi tecnico-scientifici', 'TS', 'tecnico-scientifico', DIRET); dir('Direttivi e dirigenti sanitari', 'SAN', 'sanitario', [DS, PD, ...DIRET]);
+  dir('Medici', 'MED', 'medico', [DS, PD, DIRET[0]]); dir('Ginnico-sportivi', 'GS', 'ginnico-sportivo', [DS, PD, ...DIRET]);
+  const spe = (g, x, n, nuove) => add(g, [...SPEC.map(([q, t, l]) => [x + '-' + q, `${n} ${t.toLowerCase()}`, l]), ...(nuove ? [[x + '-SD', n + ' sostituto direttore', 14]] : []), [x + '-IC', n + ' ispettore coordinatore', 15], ...(nuove ? [[x + '-ICA', n + ' ispettore capo', 16]] : []), [x + '-IE', n + ' ispettore esperto', 17], [x + '-I', n + ' ispettore', 18],
+    ...(nuove ? [[x + '-VI', n + ' vice ispettore', 19]] : []), ...BASE.map(([q, t, l]) => [x + '-' + q, n + ' ' + t, l])]);
+  spe('Piloti di aeromobile', 'PIL', 'Pilota', 1); spe('Specialisti di aeromobile', 'SPA', 'Specialista', 1); spe('Elisoccorritori', 'ELI', 'Elisoccorritore', 1);
+  spe('Nautici di coperta', 'NC', 'Nautico di coperta'); spe('Nautici di macchina', 'NM', 'Nautico di macchina'); spe('Sommozzatori', 'SMZ', 'Sommozzatore');
+  add('Antincendio boschivo (AIB)', [...[DS, PD, ...DIRET, ...SPEC].map(([q, t, l]) => ['AIB-' + q, t + ' AIB', l]), ['AIB-IAC', 'Ispettore antincendi coordinatore AIB', 15], ['AIB-IAE', 'Ispettore antincendi esperto AIB', 17], ['AIB-IA', 'Ispettore antincendi AIB', 18], ...BASE.map(([q, t, l]) => ['AIB-' + q, t[0].toUpperCase() + t.slice(1) + ' AIB', l])]);
+  add('Banda e Fiamme Rosse', [['MDB', 'Maestro direttore', 14], ['ORS', 'Orchestrale superiore', 17], ['ORE', 'Orchestrale esperto', 18], ['OR', 'Orchestrale', 19], ['ATL', 'Atleta', 25]]);
+  add('Altri', [['PENS', 'Pensionato', 99]]);
+  return G;
+})();
+const QUALIFICHE = Object.values(QUAL).flat().sort((a, b) => a[2] - b[2]).map(q => q[0]);
+/* filtro = parole cercate nella sigla, nel nome o nel gruppo */
+function opzQual(filtro) {
+  const n = t => t.toLowerCase().replace(/-/g, ' '), P = n(filtro || '').split(/\s+/).filter(Boolean);
+  return (P.length ? '' : '<option value="">Altro / esterno</option>') + Object.entries(QUAL).map(([g, L]) => { const M = L.filter(([q, t]) => { const x = n(`${q} ${q.replace('-', '')} ${t} ${g}`); return P.every(p => x.includes(p)); }); return M.length ? `<optgroup label="${g}">${M.map(([q, t]) => `<option value="${q}">${q === 'PENS' ? t : q + ' · ' + t}</option>`).join('')}</optgroup>` : ''; }).join('');
+}
+/* mentre si cerca il menu mostra solo le voci trovate; finché non si sceglie resta la qualifica di prima */
+function cercaQual(i, id) {
+  const s = $(id); if (!i.value.trim()) { const v = s.value; s.innerHTML = opzQual(); s.value = v; i.style.borderColor = ''; return; }
+  const prima = s.value, h = opzQual(i.value); i.style.borderColor = h ? '' : '#ff5252'; if (!h) return;
+  s.innerHTML = h; const n = s.options.length;
+  if (n > 1) { s.insertAdjacentHTML('afterbegin', `<option value="${esc(prima)}">${n} trovate: scegli${prima ? ' (adesso ' + esc(prima) + ')' : ''}</option>`); s.selectedIndex = 0; }   // con più risultati sceglie la persona, non il menu
+  if (id === 'gpQual') aggTurnoGP();
+}
+$('gpQual').innerHTML = $('nQual').innerHTML = opzQual();
+const rank = n => { const i = QUALIFICHE.indexOf(qual(n)); return i < 0 ? 9999 : i; };
 const perGrado = (a, b) => rank(a) - rank(b) || a.localeCompare(b);
 const qTag = n => qual(n) ? `<span class="q">${esc(qual(n))}</span>` : '';
 const qTxt = n => (qual(n) ? qual(n) + ' ' : '') + n;
@@ -937,7 +971,7 @@ function incassa(metodo) {
 }
 async function nuovaPersona() {
   const n = $('nNome').value.trim(); if (!n) return;
-  const t = TURNO, q = $('nQual').value, sd = $('nSede').value;
+  const t = TURNO, q = $('nQual').value, sd = $('nSede').value; $('nQCerca').value = ''; $('nQual').innerHTML = opzQual();
   if (!S.personale.some(p => p.nome.toLowerCase() === n.toLowerCase())) S.personale.push({ nome: n, turno: t, qualifica: q, sede: sd });
   chiudi(); render(); apriPersona(n);
   try { await post({ action: 'persona', nome: n, turno: t, qualifica: q, sede: sd }); } catch (e) { toast('Persona salvata solo in locale'); }
@@ -2049,7 +2083,7 @@ async function cambiaLogin() {
 function apriGP(p) {
   S.gEdit = p ? p.nome : '';
   $('gpTit').textContent = p ? 'Modifica persona' : 'Nuova persona';
-  $('gpNome').value = p ? p.nome : ''; $('gpQual').value = p ? p.qualifica : ''; $('gpAtt').checked = p ? p.attivo : true;
+  $('gpNome').value = p ? p.nome : ''; $('gpQCerca').value = ''; $('gpQCerca').style.borderColor = ''; $('gpQual').innerHTML = opzQual(); $('gpQual').value = p ? p.qualifica : ''; $('gpAtt').checked = p ? p.attivo : true;
   $('gpSede').innerHTML = opzSedi(p ? p.sede : '', 'Da assegnare');
   $('gpServ').value = p ? p.servizio || '' : ''; $('gpTurno').value = (p && p.turno) || TURNO; aggTurnoGP();
   $('gpAvv').textContent = p ? 'Se cambi il nome si aggiornano anche consumazioni, versamenti e numeri della lotteria.' : '';

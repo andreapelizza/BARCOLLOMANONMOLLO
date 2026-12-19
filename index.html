@@ -269,7 +269,10 @@ tr.pers{cursor:pointer}
     <label>Ruota</label>
     <select id="lRuota"></select>
     <label>Data estrazione</label>
-    <input type="date" id="lData">
+    <div class="qn" id="lDate" style="margin:0 0 8px"></div>
+    <select id="lDataSel" onchange="scegliData(this.value)"></select>
+    <input type="date" id="lData" style="display:none;margin-top:8px" onchange="notaData()">
+    <div class="sub" id="lDataNota" style="margin:6px 0 0"></div>
     <label>Prezzo per numero (€)</label>
     <input id="lPrezzo" type="number" inputmode="decimal" step="0.5" min="0" placeholder="Es. 5">
     <label>Premi (fino a 5) — l'estratto si inserisce dopo l'estrazione</label>
@@ -1257,7 +1260,7 @@ function renderLotDett(l) {
           ${daLeggere ? `<button class="p" style="flex:1" id="btLeggi" onclick="leggiEstr('${esc(l.id)}')">📡 Leggi estrazione</button>` : ''}
         </div>
         ${premi.some(x => x.desc) ? `<div style="margin-top:12px"><b>🎁 Locandina dei premi</b><div class="row" style="margin-top:6px"><button id="btLoc" style="flex:1;background:var(--amb);color:#222" onclick="pdfLocandina('${esc(l.id)}')">📄 PDF</button><button id="btLocP" style="flex:1;background:var(--amb);color:#222" onclick="pdfLocandina('${esc(l.id)}',1)">🖼️ PNG</button></div></div>` : ''}
-        ${premi.length ? (ok => `<div style="margin-top:12px"><b>🏆 Foglio dell'estrazione</b><div class="row" style="margin-top:6px"><button id="btPdf" style="flex:1${ok}" onclick="pdfEstrazione('${esc(l.id)}')">📄 PDF</button><button id="btPng" style="flex:1${ok}" onclick="pdfEstrazione('${esc(l.id)}',1)">🖼️ PNG</button></div>${estrCompleta(l) ? '' : '<small style="color:#ccc">Si attiva quando ci sono tutti gli estratti</small>'}</div>`)(estrCompleta(l) ? ';background:#1b5e20' : ';opacity:.5') : ''}
+        <div style="margin-top:12px"><b>📋 Tabellone dei numeri</b><div class="row" style="margin-top:6px"><button id="btPdf" style="flex:1;background:#1b5e20" onclick="pdfTabellone('${esc(l.id)}')">📄 PDF</button><button id="btPng" style="flex:1;background:#1b5e20" onclick="pdfTabellone('${esc(l.id)}',1)">🖼️ PNG</button></div><small style="color:#ccc">Già compilato con nomi, premi ed estratti. I numeri liberi hanno la riga per scrivere a mano.</small></div>
       </div>
     </div>
     <div class="B">
@@ -1280,14 +1283,59 @@ function renderLotDett(l) {
     selPulisci(); Object.entries(N).forEach(([n, x]) => { if (x.nome === r.dataset.nm) S.sel.add(+n); }); renderLot(); renderSel();
   });
   renderSel();
-  if ((l.premi || []).some(x => x.desc)) caricaPdf().catch(() => {});   // così al tocco il PDF è già pronto
+  caricaPdf().catch(() => {});   // così al tocco il PDF è già pronto
+}
+/* --- Giorni in cui il Lotto estrae. Se è festa l'estrazione passa al primo giorno feriale libero e spinge avanti le successive.
+ * Se parte l'estrazione del mercoledì basta aggiungere il 3 a GIORNI_LOTTO --- */
+const GIORNI_LOTTO = [2, 4, 5, 6], FESTE = ['01-01', '01-06', '04-25', '05-01', '06-02', '08-15', '10-04', '11-01', '12-08', '12-25', '12-26'];
+const piuGiorni = (g, n) => { const d = new Date(g + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const giornoSett = g => new Date(g + 'T12:00:00Z').getUTCDay();
+function pasquetta(a) {
+  const c = Math.floor(a / 100), g = a % 19, h = (c - Math.floor(c / 4) - Math.floor((8 * c + 13) / 25) + 19 * g + 15) % 30, i = h - Math.floor(h / 28) * (1 - Math.floor(29 / (h + 1)) * Math.floor((21 - g) / 11));
+  const l = i - (a + Math.floor(a / 4) + i + 2 - c + Math.floor(c / 4)) % 7, m = 3 + Math.floor((l + 40) / 44);
+  return piuGiorni(`${a}-0${m}-${String(l + 28 - 31 * Math.floor(m / 4)).padStart(2, '0')}`, 1);
+}
+const festivo = g => giornoSett(g) === 0 || FESTE.includes(g.slice(5)) || g === pasquetta(+g.slice(0, 4));
+function estrazioniLotto(da, giorni) {
+  const out = [], fine = piuGiorni(da, giorni); let ult = '';
+  for (let g = piuGiorni(da, -21); g <= fine; g = piuGiorni(g, 1)) {
+    if (!GIORNI_LOTTO.includes(giornoSett(g))) continue;
+    let d = g <= ult ? piuGiorni(ult, 1) : g;
+    while (festivo(d)) d = piuGiorni(d, 1);
+    ult = d; if (d >= da) out.push({ data: d, spostata: d !== g });
+  }
+  return out;
+}
+const gLungo = (g, o) => new Date(g + 'T12:00:00').toLocaleDateString('it-IT', o || { weekday: 'long', day: 'numeric', month: 'long' });
+/* dopo le 19:30 quella di oggi è chiusa, come nello script */
+const prossimeEstr = () => { const d = new Date(), tardi = d.getHours() * 60 + d.getMinutes() >= 1170; return estrazioniLotto(tardi ? piuGiorni(oggi(), 1) : oggi(), 180); };
+function riempiDate(sel) {
+  const E = S.estr = prossimeEstr(), mesi = new Map(), fuori = sel && !E.some(e => e.data === sel);
+  E.forEach(e => { const k = gLungo(e.data, { month: 'long', year: 'numeric' }); if (!mesi.has(k)) mesi.set(k, []); mesi.get(k).push(e); });
+  const tra = g => { const n = Math.round((Date.parse(g) - Date.parse(oggi())) / 864e5); return n === 0 ? 'oggi' : n === 1 ? 'domani' : `fra ${n} giorni`; };
+  $('lDate').innerHTML = E.slice(0, 4).map(e => `<button type="button" data-d="${e.data}">${gLungo(e.data, { weekday: 'short', day: 'numeric', month: 'short' })}</button>`).join('');
+  $('lDate').querySelectorAll('button').forEach(b => b.onclick = () => { $('lDataSel').value = b.dataset.d; scegliData(b.dataset.d); });
+  $('lDataSel').innerHTML = '<option value="">Scegli l\'estrazione</option>' + (fuori ? `<option value="${esc(sel)}">${esc(gLungo(sel, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}</option>` : '') +
+    [...mesi].map(([m, L]) => `<optgroup label="${m}">${L.map(e => `<option value="${e.data}">${gLungo(e.data)} · ${tra(e.data)}</option>`).join('')}</optgroup>`).join('') + '<option value="altra">Altra data…</option>';
+  $('lDataSel').value = sel || ''; scegliData(sel || '');
+}
+function scegliData(v) {
+  $('lData').style.display = v === 'altra' ? '' : 'none';
+  if (v !== 'altra') $('lData').value = v;
+  notaData();
+}
+function notaData() {
+  const v = $('lData').value, e = S.estr.find(x => x.data === v), altra = $('lDataSel').value === 'altra';
+  $('lDate').querySelectorAll('button').forEach(b => b.style.background = b.dataset.d === v ? 'var(--red)' : '');
+  const vicina = altra && v && !e && v >= oggi() ? estrazioniLotto(v, 12)[0] : null;
+  $('lDataNota').textContent = e && e.spostata ? 'Data spostata per le feste.' : vicina && vicina.data !== v ? `⚠️ Quel giorno di solito il Lotto non estrae. La prima utile è ${gLungo(vicina.data)}.` : '';
 }
 function apriLot(id, premi) {
   const l = id ? S.lot.find(x => x.id === id) : null;
   S.lotEdit = id || null;
   $('lTit').textContent = l ? 'Modifica lotteria' : 'Nuova lotteria';
   $('lRuota').innerHTML = RUOTE.map(r => `<option ${l && l.ruota === r ? 'selected' : ''}>${r}</option>`).join('');
-  $('lNome').value = l ? l.nome : ''; $('lData').value = l ? l.data : '';
+  $('lNome').value = l ? l.nome : ''; riempiDate(l ? l.data : '');
   $('lPrezzo').value = l ? l.prezzo || '' : '';
   const pr = l ? l.premi || [] : [];
   $('lPremi').innerHTML = [0, 1, 2, 3, 4].map(i => `<div class="prow"><b>${i + 1}°</b><input class="d" placeholder="${i ? 'Premio ' + (i + 1) + ' (facoltativo)' : 'Es. cesto natalizio'}" value="${esc((pr[i] || {}).desc || '')}"><input class="e" type="number" inputmode="numeric" min="1" max="90" placeholder="estr." value="${(pr[i] || {}).vincente || ''}"></div>`).join('');
@@ -1315,8 +1363,7 @@ async function salvaLot() {
     chiudi(); renderLot(); toast('Lotteria salvata ✓');
   } catch (e) { avvisoScript('Non salvata: ' + e.message); }
 }
-/* --- foglio A4 con premi, estratti, vincitori e tabellone --- */
-const estrCompleta = l => !!(l.ruota && l.data && (l.premi || []).length && l.premi.every(p => p.vincente));
+/* --- fogli A4: locandina dei premi e tabellone dei numeri --- */
 let libPdf = null;
 const caricaJs = src => new Promise((ok, no) => {
   const s = document.createElement('script'); s.src = src; s.onload = ok;
@@ -1431,70 +1478,54 @@ function creaLocandina(l, tela) {
   ad('camion', W - M - 27, 260, 28);
   return d.output('blob');
 }
-/* risultato: premi, estratti, vincitori e tabellone */
-function creaPdf(l, tela) {
+/* tabellone: i 90 numeri già compilati. Quello che manca (numeri liberi, estratti, vincitori) ha lo spazio per scriverlo a mano */
+function creaTabellone(l, tela) {
   const { d, N, W, M, R, ORO, BI, GR, natale, A, pul, font, testo, testo2, ad, tondo, PAL, MED, lucine, neve, coriandoli } = basePdf(l, tela);
-  d.setProperties({ title: pul(l.nome) + ' - estrazione' });
-  const P = l.premi, n = P.length;
+  d.setProperties({ title: pul(l.nome) + ' - tabellone' });
+  const P = l.premi || [], vin = {}, venduti = Object.keys(N).length, riga = (x, y, w, c) => { d.setDrawColor(...(c || [165, 165, 165])); d.setLineWidth(.25); d.rect(x, y, w, .05, 'S'); };
+  P.forEach((p, i) => { if (p.vincente) vin[p.vincente] = i + 1; });
   // testata
-  d.setFillColor(...R); d.rect(0, 0, W, 47, 'F'); d.setFillColor(160, 20, 24); d.ellipse(W / 2, 47, 130, 17, 'F'); d.setFillColor(...BI); d.rect(-2, 47, W + 4, 18, 'F');
-  if (natale) {
-    [[47, 9, 6], [48, 33, 4], [159, 36, 4.5], [156, 8, 6], [103, 8, 4], [7, 41, 4], [199, 6, 5]].forEach(([x, y, s]) => ad('fiocco', x, y, s));
-    lucine(); neve(50);
-    d.setFillColor(...BI); d.rect(0, 50, W, 16, 'F');
-    ad('albero', 5, 9, 40); ad('pupazzo', 165, 9, 40);
-  } else {
-    coriandoli(47, (x, y) => x > 45 && x < 165 && y > 11 && y < 41);
-    ad('quadrifoglio', 6, 7, 36); ad('coppa', 168, 7, 36);
-  }
-  testo2(l.nome, W / 2, 24, 112, 27, 17, { b: 1, c: BI, al: 'center' });
-  const sot = pul(`Estrazione del ${dIt(l.data)} - Ruota ${l.ruota === 'Nazionale' ? '' : 'di '}${l.ruota}`); font(12, 1); const sw = Math.min(112, d.getTextWidth(sot) + 10);
-  d.setFillColor(...ORO); d.roundedRect(W / 2 - sw / 2, 29.5, sw, 8.6, 4.3, 4.3, 'F'); testo(sot, W / 2, 35.4, sw - 8, 12, { b: 1, c: [90, 20, 10], al: 'center' });
-  // numeri estratti: palline
-  testo('I NUMERI ESTRATTI', W / 2, 55.5, 100, 12, { b: 1, c: R, al: 'center' });
+  d.setFillColor(...R); d.rect(0, 0, W, 38, 'F');
+  if (natale) { [[44, 8, 5], [46, 25, 4], [160, 27, 4], [158, 8, 5], [103, 7, 4]].forEach(([x, y, s]) => ad('fiocco', x, y, s)); lucine(); neve(42); d.setFillColor(...BI); d.rect(0, 42, W, 12, 'F'); ad('albero', 6, 7, 33); ad('pupazzo', 171, 7, 33); }
+  else { coriandoli(38, (x, y) => x > 42 && x < 168 && y > 9 && y < 34); ad('quadrifoglio', 8, 4, 30); ad('coppa', 172, 4, 30); }
+  testo2(l.nome, W / 2, 19, 112, 25, 16, { b: 1, c: BI, al: 'center' });
+  const g = l.data ? gLungo(l.data, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : '________________', sot = pul(`Estrazione: ${g} - Ruota ${l.ruota === 'Nazionale' ? '' : 'di '}${l.ruota || '__________'}`);
+  font(11, 1); const sw = Math.min(118, d.getTextWidth(sot) + 10);
+  d.setFillColor(...ORO); d.roundedRect(W / 2 - sw / 2, 24.5, sw, 8, 4, 4, 'F'); testo(sot, W / 2, 30, sw - 8, 11, { b: 1, c: [90, 20, 10], al: 'center' });
+  // premi: estratto e vincitore compilati se ci sono già, altrimenti da scrivere
+  let y = 49.5; const h = 9.6;
   P.forEach((p, i) => {
-    const x = W / 2 + (i - (n - 1) / 2) * 28, y = 71;
-    if (natale) { d.setDrawColor(150, 110, 0); d.setLineWidth(.5); d.circle(x, y - 12.4, 1.3, 'S'); d.setFillColor(...ORO); d.roundedRect(x - 2.6, y - 11.6, 5.2, 3.4, .8, .8, 'F'); }
-    tondo(x, y, 9.8, PAL[i % 5]); tondo(x, y, 7.4, BI); testo(p.vincente, x, y + 2.9, 13, 22, { b: 1, al: 'center' });
-    testo(`${i + 1}° estratto`, x, y + 14.4, 25, 9, { b: 1, c: GR, al: 'center' });
-  });
-  // premi e vincitori
-  let y = 89.5; const h = 14;
-  P.forEach((p, i) => {
-    const w = N[p.vincente], primo = i === 0, cy = y + (h - 1.6) / 2, st = adesiviPremio(p.desc, i);
-    d.setFillColor(...(primo ? [255, 243, 205] : i % 2 ? [253, 240, 240] : [240, 247, 241])); d.roundedRect(M, y, W - 2 * M, h - 1.6, 3, 3, 'F');
-    if (primo) { d.setDrawColor(...ORO); d.setLineWidth(.7); d.roundedRect(M, y, W - 2 * M, h - 1.6, 3, 3, 'S'); }
-    tondo(M + 8, cy, 4.9, MED[i] || [224, 224, 224]); testo(`${i + 1}°`, M + 8.3, cy + 1.75, 9, 13, { b: 1, al: 'center' });
-    if (st.length > 1) { ad(st[0], M + 14, y - .8, 14); ad(st[1], M + 25, y - .8, 14); } else ad(st[0], M + 18.5, y - 1.2, 15);
-    testo2(p.desc || 'Premio ' + (i + 1), M + 42, cy + 1.7, 63, 13, 10, {});
-    tondo(M + 113, cy, 5, PAL[i % 5]); testo(p.vincente, M + 113, cy + 1.85, 8.4, 14, { b: 1, c: BI, al: 'center' });
-    testo(w ? qTxt(w.nome) : 'Numero non venduto', M + 121, cy + 1.8, W - 2 * M - 121 - (primo && w ? 14 : 4), 14, { b: !!w, min: 7, c: w ? null : GR });
-    if (primo && w) ad('coppa', W - M - 13.5, y - .6, 13);
+    const w = N[p.vincente], cy = y + (h - 1.2) / 2;
+    d.setFillColor(...(i ? i % 2 ? [253, 240, 240] : [240, 247, 241] : [255, 243, 205])); d.roundedRect(M, y, W - 2 * M, h - 1.2, 2, 2, 'F');
+    tondo(M + 6, cy, 3.4, MED[i] || [224, 224, 224]); testo(`${i + 1}°`, M + 6.2, cy + 1.3, 6.4, 9.5, { b: 1, al: 'center' });
+    ad(adesiviPremio(p.desc, i)[0], M + 11, y - .3, 9);
+    testo2(p.desc || 'Premio ' + (i + 1), M + 22, cy + 1.5, 62, 11.5, 8, { b: !i });
+    testo('Estratto', M + 88, cy + 1.2, 14, 8, { c: GR });
+    d.setFillColor(...BI); d.setDrawColor(...PAL[i % 5]); d.setLineWidth(.5); d.roundedRect(M + 101, cy - 3.5, 13, 7, 1.4, 1.4, 'FD');
+    if (p.vincente) testo(p.vincente, M + 107.5, cy + 1.9, 11, 14, { b: 1, al: 'center' });
+    testo('Vincitore', M + 118, cy + 1.2, 15, 8, { c: GR });
+    if (w) testo(qTxt(w.nome), M + 132, cy + 1.6, W - 2 * M - 134, 12, { b: 1 }); else if (p.vincente) testo('numero non venduto', M + 132, cy + 1.5, 48, 10, { c: GR }); else riga(M + 132, cy + 2.6, W - 2 * M - 135);
     y += h;
   });
-  // tabellone: tutti i 90 numeri
-  y += 6; testo('IL TABELLONE', M, y, 100, 12, { b: 1, c: R });
-  const vin = {}; P.forEach((p, i) => vin[p.vincente] = i + 1);
-  testo(`${Object.keys(N).length} numeri venduti su 90`, W - M, y, 80, 10, { c: GR, al: 'right' });
-  y += 2.5; const cw = (W - 2 * M) / 9, ch = Math.min(11.6, (280 - y) / 10);
+  // riga sopra la griglia
+  y += 4; testo(`${venduti} numeri presi, ${90 - venduti} liberi`, M, y, 90, 11, { b: 1, c: R }); if (l.prezzo) testo(`${pul(eur(l.prezzo))} a numero`, W - M, y, 70, 11, { b: 1, c: R, al: 'right' });
+  // griglia
+  y += 2; const cw = (W - 2 * M) / 9, ch = Math.min(22.8, (283 - y) / 10);
   for (let k = 1; k <= 90; k++) {
-    const r = Math.floor((k - 1) / 9), c = (k - 1) % 9, x = M + c * cw + .45, yy = y + r * ch + .45, v = vin[k], bi = v ? BI : null, a = cw - .9, b = ch - .9;
-    d.setFillColor(...(v ? PAL[(v - 1) % 5] : (r + c) % 2 ? [247, 247, 247] : [238, 238, 238])); d.roundedRect(x, yy, a, b, 1.4, 1.4, 'F');
-    testo(k, x + 1.5, yy + 4.2, 10, 11, { b: 1, c: bi || R }); if (v) testo(`${v}° premio`, x + a - 1.4, yy + 3.8, 11, 7, { b: 1, c: BI, al: 'right' });
-    if (N[k]) { const q = pul(N[k].nome), g = cognome(q), ini = q.slice(g.length).trim(); testo(g + (ini ? ' ' + ini[0] + '.' : ''), x + a / 2, yy + b - 1.7, a - 2, 8, { b: !!v, c: bi, al: 'center' }); }
+    const ri = Math.floor((k - 1) / 9), co = (k - 1) % 9, x = M + co * cw + .4, yy = y + ri * ch + .4, a = cw - .8, b = ch - .8, v = vin[k], n = N[k], bi = v ? BI : null;
+    d.setFillColor(...(v ? PAL[(v - 1) % 5] : n ? [255, 236, 214] : BI)); d.setDrawColor(...(v ? PAL[(v - 1) % 5] : n ? [226, 160, 90] : [190, 190, 190])); d.setLineWidth(.3); d.roundedRect(x, yy, a, b, 1.4, 1.4, 'FD');
+    testo(k, x + 1.6, yy + 5.2, 11, 14, { b: 1, c: bi || (n ? R : [90, 90, 90]) }); if (v) testo(`${v}° premio`, x + a - 1.3, yy + 4, 10, 7, { b: 1, c: BI, al: 'right' });
+    if (n) { const q = pul(n.nome), cg = cognome(q), no = q.slice(cg.length).trim(); testo(cg, x + a / 2, yy + b - (no ? 4.9 : 3.4), a - 1.6, 9.5, { b: 1, c: bi, al: 'center' }); if (no) testo(no, x + a / 2, yy + b - 1.6, a - 1.6, 8, { c: bi, al: 'center' }); }
+    else if (v) testo('non venduto', x + a / 2, yy + b - 3, a - 2, 8, { c: BI, al: 'center' });
+    else riga(x + 1.8, yy + b - 2.4, a - 3.6);
   }
   // piede
-  d.addImage(A.logo, 'PNG', M, 283, 9, 9, 'logo', 'FAST'); testo('BARCOLLO', M + 11, 287, 40, 10, { b: 1, c: R }); testo('Il bar del Turno ' + TURNO, M + 11, 290.8, 40, 8, { c: GR });
-  testo(natale ? 'Buone feste e complimenti ai vincitori!' : 'Complimenti ai vincitori!', W / 2, 289, 84, 13, { b: 1, c: R, al: 'center' });
-  if (natale) { font(13, 1); ad('agrifoglio', W / 2 - 54, 281.8, 11); ad('agrifoglio', W / 2 + 43, 281.8, 11); }
-  ad('camion', W - M - 15, 278, 15); testo(`Stampato il ${dIt(oggi())}`, W - M, 293.3, 40, 7, { c: GR, al: 'right' });
+  d.addImage(A.logo, 'PNG', M, 284.5, 8, 8, 'logo', 'FAST'); testo('BARCOLLO', M + 10, 288, 40, 9.5, { b: 1, c: R }); testo('Il bar del Turno ' + TURNO, M + 10, 291.5, 40, 7.5, { c: GR });
+  testo(P.length > 1 ? 'Il 1° estratto vince il 1° premio, il 2° estratto il 2° premio e così via.' : P.length ? 'Vince il 1° estratto.' : '', W / 2 + 6, 289.5, 100, 9, { c: GR, al: 'center' });
+  testo(`Aggiornato al ${dIt(oggi())}`, W - M, 289.5, 36, 8, { c: GR, al: 'right' });
   return d.output('blob');
 }
-async function pdfEstrazione(id, png) {
-  const l = S.lot.find(x => x.id === id); if (!l) return;
-  if (!estrCompleta(l)) { const m = (l.premi || []).filter(p => !p.vincente).length; toast(`Manca${m === 1 ? ' 1 estratto' : 'no ' + m + ' estratti'}: il PDF si fa quando ci sono tutti`); return; }
-  daiPdf(l, 'Estrazione', creaPdf, png);
-}
+function pdfTabellone(id, png) { const l = S.lot.find(x => x.id === id); if (l) daiPdf(l, 'Tabellone', creaTabellone, png); }
 function pdfLocandina(id, png) { const l = S.lot.find(x => x.id === id); if (l) daiPdf(l, 'Premi', creaLocandina, png); }
 async function daiPdf(l, tipo, crea, png) {
   try {

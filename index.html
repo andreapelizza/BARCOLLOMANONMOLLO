@@ -38,7 +38,7 @@ button.p{background:var(--red)}button.g{background:var(--ok)}
 .pc .n{font-weight:700;font-size:15px;line-height:1.2}
 .pc .c{font-size:13px;color:#ccc;margin-top:6px;line-height:1.5}
 .pc .t{position:absolute;top:10px;right:10px;font-size:12px;color:var(--amb);font-weight:700}
-.pc.has{border-color:var(--red2)}.pc.has .n{padding-right:48px}
+.pc .p0{font-size:11.5px;margin-top:4px;color:var(--mut)}.pc .p0.no{color:var(--amb)}.pc.has{border-color:var(--red2)}.pc.has .n{padding-right:48px}
 .pc.add{display:flex;align-items:center;justify-content:center;color:var(--mut);border-style:dashed;font-size:15px}
 nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#181818;border-top:1px solid #2c2c2c;padding-bottom:env(safe-area-inset-bottom);z-index:6}
 nav button{flex:1;background:none;border-radius:0;padding:10px 0 12px;font-size:12px;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:2px}
@@ -389,6 +389,7 @@ tr.pers{cursor:pointer}
   <div class="sheet">
     <h2 id="pNome"></h2>
     <div class="sub" id="pSub"></div>
+    <div id="pP0"></div>
     <div id="pVoci"></div>
     <button class="ins" id="pIns" onclick="inserisci()" disabled>Seleziona le consumazioni</button>
     <div id="pPaga" style="display:none;margin-top:10px"><div class="sub" style="margin:0 0 6px" id="pPagaT"></div>
@@ -401,7 +402,6 @@ tr.pers{cursor:pointer}
       <button class="g" onclick="incassa('contanti')">💵 Contanti</button>
       <button style="background:#4a2c8f" onclick="incassa('satispay')">📱 Satispay</button>
     </div>
-    <button class="s2" id="pPrec" style="width:100%;margin-top:10px;display:none" onclick="apriP0(S.cur)">📌 Debito attuale (punto 0)</button>
     <div class="ask" id="pAsk">
       <b id="pAskT"></b>
       <div class="row">
@@ -818,12 +818,12 @@ async function carica() {
   if (!S.sess || !S.cfg.url) return;
   try {
     const j = await api({ action: 'turno', data: S.sess.data, turno: S.sess.turno });
-    S.listino = j.listino; S.personale = j.personale; S.agg = j.agg; S.pag = j.pag; S.saldi = j.saldi || {}; S.cassa = j.cassa || null; S.fattiP0 = j.punto0 || null; tabP0();   // null = Accessi.gs vecchio: il punto 0 non compare
+    S.listino = j.listino; S.personale = j.personale; S.agg = j.agg; S.pag = j.pag; S.saldi = j.saldi || {}; S.cassa = j.cassa || null; S.fattiP0 = j.punto0 || null; LS.set('fattiP0', S.fattiP0); tabP0();   // null = Accessi.gs vecchio: il punto 0 non compare
     S.pinAttivo = !!(j.config && j.config.pinAttivo); ordDalFoglio(j.config && j.config.Ordine);
     if (j.config && j.config.SogliaDebito > 0) { S.cfg.soglia = j.config.SogliaDebito; LS.set('cfg', S.cfg); }
     LS.set('listino', S.listino); LS.set('personale', S.personale);
     if (!S.queue.length) dot('ok');
-    render();
+    render(); if (S.cur) renderPersona();
   } catch (e) { dot('err'); }
 }
 async function flush(manual) {
@@ -886,6 +886,7 @@ async function inserisci(paga) {
 }
 function chiudiPersona() {
   const n = Object.keys(S.bozza).length;
+  if (S.p0Ap && S.p0.v[S.cur]) { toast('Punto 0 non salvato: premi Salva oppure Annulla'); $('pP0').scrollIntoView({ block: 'center' }); return; }
   if (!n && $('pImp').value) { toast('Versamento non registrato: premi Contanti o Satispay, oppure svuota il campo'); return; }
   if (!n) { chiudi(); return; }
   $('pAskT').textContent = `⚠️ Ci sono consumazioni non inserite (${n} voc${n > 1 ? 'i' : 'e'}, ${eur(bozzaTot())}). Cosa faccio?`;
@@ -977,14 +978,14 @@ function renderBanco() {
   const card = n => {
     const v = agg[n] || {}, t = totNome(agg, n);
     const c = Object.entries(v).filter(([, q]) => q > 0).map(([k, q]) => emoji(k) + '×' + q).join('  ');
-    return `<div class="pc ${t > 0 ? 'has' : ''} ${oltre(saldi[n]) ? 'alert' : ''}" data-n="${esc(n)}"><div class="n">${qTag(n)}${esc(n)}${tTag(S.personale.find(p => p.nome === n))}</div>${t > 0 ? `<div class="t">${eur(t)}</div>` : ''}<div class="c">${c || '<span style="color:#666">—</span>'}</div><div class="s">${saldoHtml(saldi[n])}</div></div>`;
+    return `<div class="pc ${t > 0 ? 'has' : ''} ${oltre(saldi[n]) ? 'alert' : ''}" data-n="${esc(n)}"><div class="n">${qTag(n)}${esc(n)}${tTag(S.personale.find(p => p.nome === n))}</div>${t > 0 ? `<div class="t">${eur(t)}</div>` : ''}<div class="c">${c || '<span style="color:#666">—</span>'}</div><div class="s">${saldoHtml(saldi[n])}</div>${tagP0(n)}</div>`;
   };
   const gr = gruppi(lista.map(n => S.personale.find(p => p.nome === n) || { nome: n }), 'banco'), titoli = liv() && inUso.length;      // finché nessuno ha la sede, niente titoli
   $('grid').innerHTML = gr.map(([t, L]) => (titoli ? ghHtml(t, L.length) : '') + L.map(p => card(p.nome)).join('')).join('') + '<div class="pc add s1" onclick="$(\'nNome\').value=$(\'cerca\').value;$(\'ovN\').classList.add(\'on\');$(\'nNome\').focus()">＋ Aggiungi</div>';
   $('grid').querySelectorAll('.pc[data-n]').forEach(e => e.onclick = () => apriPersona(e.dataset.n));
 }
 function apriPersona(n) {
-  S.cur = n; S.bozza = {}; $('pImp').value = ''; $('pAsk').classList.remove('on'); renderPersona(); $('ovP').classList.add('on');
+  S.p0Ap = false; S.cur = n; S.bozza = {}; $('pImp').value = ''; $('pAsk').classList.remove('on'); renderPersona(); $('ovP').classList.add('on');
 }
 function renderPersona() {
   if (!S.cur) return;
@@ -1005,7 +1006,7 @@ const nb1 = s => s.replace(/\s(?=€)/g, '\u00a0');
   $('pIns').style.background = r2(bt) > 0 ? '#a35a00' : '';
   $('pPaga').style.display = r2(bt) > 0 ? '' : 'none'; $('pPagaT').textContent = `oppure paga subito ${eur(bt)} con:`;
   $('pSaldo').innerHTML = saldoHtml(sd);
-  $('pPrec').style.display = S.fattiP0 && liv() === 2 && S.personale.some(p => p.nome === S.cur) ? '' : 'none';
+  schedaP0();
   $('pImp').placeholder = sd < 0 ? 'Per saldare: ' + eur(-sd) : '€';
 }
 function renderConto() {
@@ -1151,7 +1152,7 @@ async function caricaLotterie() {
     const manca = S.lot.some(l => l.stato !== 'chiusa' && l.ruota && l.data && l.data <= oggi() && !((l.premi || []).length && l.premi.every(p => p.vincente)));
     const j = manca ? await post({ action: 'lotterie' }) : await api({ action: 'lotterie', leggi: 1 });
     if (!Array.isArray(j.lotterie)) throw new Error(VECCHIO);
-    S.lot = j.lotterie; LS.set('lotterie', S.lot); renderLot();
+    S.lot = j.lotterie; S.lotOk = true; LS.set('lotterie', S.lot); renderLot();
   } catch (e) { avvisoScript(e.message); }
 }
 /* --- Borsellino lotterie: saldo = versamenti − numeri segnati 👛. Non tocca i conti del bar --- */
@@ -1860,8 +1861,9 @@ function renderGest() {
 /* --- Punto 0: si scrive quanto deve oggi ciascuno e il conto del bar va a quella cifra. Cassa e storico non cambiano ---
  * La lotteria non si conta due volte: quella da pagare resta nelle lotterie, quella già passata sul conto del bar resta nel conto */
 S.p0 = { v: LS.get('p0', {}), conLot: LS.get('p0lot', false), saldi: {}, B: {} };
+S.fattiP0 = LS.get('fattiP0', null);
 function tabP0() { $('gtP0').style.display = S.fattiP0 ? '' : 'none'; }
-function apriP0(nome) {
+function apriP0(nome) {   // apre l'elenco di tutti, sulla riga di una persona
   chiudi(); S.gTab = 'p0'; S.p0Vai = nome;
   document.querySelectorAll('.gtabs button').forEach(x => x.classList.toggle('on', x.dataset.g === 'p0')); vai('gest');
 }
@@ -1895,37 +1897,69 @@ async function renderP0(veloce) {
     <div class="sub" style="margin:10px 0 0">Fatti ${fatti} su ${L.length}</div></div>
     <input id="p0Cerca" placeholder="🔍 Cerca nome…" style="margin-bottom:8px"><select style="margin-bottom:8px" aria-label="Ordine dei nomi" onchange="cambiaOrd('gest',this)">${opzOrd('gest')}</select>` +
     gruppi(L, 'gest').map(([t, M]) => ghHtml(t, M.length) + M.map(p => {
-      const n = p.nome, k = contoP0(n), x = P.v[n] || {}, f = P.visti[n];
-      return `<div class="p0r" data-p="${esc(n)}"><b>${qTag(n)}${esc(n)}</b>${f ? ` <small class="pos">✓ ${esc(f.quando)}</small>` : ''}
-        <div class="sub">Bar adesso: ${debTxt(k.deb)}${k.sulBar ? ` (${eur(k.sulBar)} di lotteria)` : ''}${k.lot ? ` · 🎟️ lotteria da pagare: ${eur(k.lot)}` : ''}</div>
-        <div class="row"><input type="text" inputmode="decimal" maxlength="8" placeholder="€ oggi" value="${esc(x.t || '')}"><button>${x.cred ? 'credito' : 'deve'}</button></div><div class="pv"></div></div>`;
+      const f = P.visti[p.nome];
+      return rigaP0(p.nome, `<b>${qTag(p.nome)}${esc(p.nome)}</b>${f ? ` <small class="pos">✓ ${esc(f.quando)}</small>` : ''}`);
     }).join('')).join('') +
     `<div style="position:sticky;bottom:calc(66px + env(safe-area-inset-bottom));z-index:4;padding-top:6px"><button class="ins" id="p0Vai" style="margin:0" onclick="salvaP0()"></button></div>`;
   $('p0Lot').onchange = e => { P.conLot = !!e.target.value; LS.set('p0lot', P.conLot); c.querySelectorAll('.p0r').forEach(aggP0); };
   $('p0Cerca').oninput = e => { const q = e.target.value.trim().toLowerCase(); c.querySelectorAll('.p0r').forEach(d => d.style.display = d.dataset.p.toLowerCase().includes(q) ? '' : 'none'); c.querySelectorAll('.gh').forEach(h => h.style.display = q ? 'none' : ''); };
-  c.querySelectorAll('.p0r').forEach(d => {
-    const n = d.dataset.p, i = d.querySelector('input'), b = d.querySelector('button'), set = () => { P.v[n] = { t: i.value, cred: b.textContent === 'credito' }; if (!i.value.trim()) delete P.v[n]; LS.set('p0', P.v); aggP0(d); };
-    i.oninput = set; b.onclick = () => { b.textContent = b.textContent === 'deve' ? 'credito' : 'deve'; set(); }; aggP0(d);
-  });
+  c.querySelectorAll('.p0r').forEach(d => vivaP0(d, aggP0));
   if (S.p0Vai) { const d = [...c.querySelectorAll('.p0r')].find(x => x.dataset.p === S.p0Vai); S.p0Vai = null; if (d) { d.scrollIntoView({ block: 'center' }); d.querySelector('input').focus({ preventScroll: true }); } }
 }
-function aggP0(d) {
+function rigaP0(n, titolo) {
+  const k = contoP0(n), x = S.p0.v[n] || {};
+  return `<div class="p0r" data-p="${esc(n)}">${titolo}
+        <div class="sub">Bar adesso: ${debTxt(k.deb)}${k.sulBar ? ` (${eur(k.sulBar)} di lotteria)` : ''}${k.lot ? ` · 🎟️ lotteria da pagare: ${eur(k.lot)}` : ''}</div>
+        <div class="row"><input type="text" inputmode="decimal" maxlength="8" placeholder="€ oggi" value="${esc(x.t || '')}"><button>${x.cred ? 'credito' : 'deve'}</button></div><div class="pv"></div></div>`;
+}
+function vivaP0(d, agg) {
+  const P = S.p0, n = d.dataset.p, i = d.querySelector('input'), b = d.querySelector('button'), set = () => { P.v[n] = { t: i.value, cred: b.textContent === 'credito' }; if (!i.value.trim()) delete P.v[n]; LS.set('p0', P.v); agg(d); };
+  i.oninput = set; b.onclick = () => { b.textContent = b.textContent === 'deve' ? 'credito' : 'deve'; set(); }; agg(d);
+}
+/* --- Punto 0 sul nominativo: casella del Banco e scheda della persona --- */
+const notaP0 = f => (f.nota ? f.nota.replace(/^debito 0,00 €$/, 'in pari') + ' · ' : 'fatto ') + f.quando;
+function tagP0(n) {
+  if (!S.fattiP0 || !liv() || !S.personale.some(p => p.nome === n)) return '';
+  const f = S.fattiP0[n]; return f ? `<div class="p0">📌 ${esc(notaP0(f))}</div>` : '<div class="p0 no">📌 punto 0 da fare</div>';
+}
+function schedaP0() {
+  const c = $('pP0'), n = S.cur; if (S.p0Ap === n) return;                 // la sta compilando: non si tocca
+  if (!S.fattiP0 || !liv() || !S.personale.some(p => p.nome === n)) { c.innerHTML = ''; return; }
+  const f = S.fattiP0[n], t = f ? `📌 Punto 0: <b>${esc(notaP0(f))}</b>` : '📌 Punto 0: <b>da fare</b>';
+  c.innerHTML = liv() === 2 ? `<button style="width:100%;margin-bottom:10px;text-align:left;border:1px solid ${f ? '#444' : 'var(--amb)'}" onclick="compilaP0()">${t}<span style="float:right">${f ? '✏️' : 'Scrivi ›'}</span></button>` : `<div class="sub">${t}</div>`;
+}
+async function compilaP0() {
+  const c = $('pP0'), n = S.cur, P = S.p0;
+  if (!S.lotOk) { c.innerHTML = '<div class="sub">Carico la lotteria…</div>'; await caricaLotterie(); if (S.cur !== n) return; if (!S.lotOk || !S.bor) { toast('Serve la rete per fare il punto 0'); schedaP0(); return; } }
+  S.p0Ap = n; P.saldi = stato().saldi; P.B = borsellini(); P.visti = Object.assign({}, S.fattiP0); delete P.v[n];
+  c.innerHTML = rigaP0(n, '<b>📌 Punto 0: quanto deve oggi?</b>') + `<select id="p0LotP" style="margin-bottom:8px"><option value="">Importo solo del bar, senza lotteria</option><option value="1" ${P.conLot ? 'selected' : ''}>Importo con la lotteria, da togliere</option></select>
+    <div class="row" style="margin-bottom:14px"><button style="flex:1" onclick="chiudiP0()">Annulla</button><button class="g" id="p0Uno" style="flex:2" onclick="salvaP0(S.cur)"></button></div>`;
+  const d = c.querySelector('.p0r'), agg = d => { const k = mostraP0(d), b = $('p0Uno'); b.disabled = k.nuovo == null; b.style.opacity = b.disabled ? .5 : 1; b.textContent = '✅ Salva punto 0'; };
+  vivaP0(d, agg); $('p0LotP').onchange = e => { P.conLot = !!e.target.value; LS.set('p0lot', P.conLot); agg(d); }; d.querySelector('input').focus();
+}
+function chiudiP0() { delete S.p0.v[S.cur]; LS.set('p0', S.p0.v); S.p0Ap = false; schedaP0(); }
+function mostraP0(d) {
   const k = contoP0(d.dataset.p), ok = k.nuovo != null, pv = d.querySelector('.pv');
   d.classList.toggle('ok', ok); d.classList.toggle('ko', !!k.err);
   pv.innerHTML = k.err ? `<span class="neg">${k.err}</span>` : ok ? `➜ Conto bar: <b>${debTxt(k.nuovo)}</b>${k.lot ? ` + lotteria ${eur(k.lot)} = in tutto ${debTxt(r2(k.nuovo + k.lot)).replace('deve ', '')}` : ''}` : '';
+  return k;
+}
+function aggP0(d) {
+  mostraP0(d);
   const R = righeP0(), b = $('p0Vai'); b.dataset.ok = ''; b.style.background = ''; b.disabled = !R.length; b.textContent = R.length ? `✅ Salva il punto 0 di ${R.length} person${R.length > 1 ? 'e' : 'a'}` : 'Scrivi almeno un importo';
 }
 const righeP0 = () => Object.keys(S.p0.v).map(n => [n, contoP0(n)]).filter(x => x[1].nuovo != null);
-async function salvaP0() {
-  const b = $('p0Vai'), R = righeP0(), P = S.p0; if (!R.length) return;
-  const ko = Object.keys(P.v).find(n => contoP0(n).err); if (ko) { toast(`Controlla ${ko}`); return; }
-  if (!b.dataset.ok) { b.dataset.ok = 1; b.style.background = 'var(--red)'; b.textContent = `⚠️ Tocca ancora: ${R.length} cont${R.length > 1 ? 'i' : 'o'}, debiti bar ${eur(R.reduce((s, x) => s + Math.max(0, x[1].nuovo), 0))}`; return; }
+async function salvaP0(uno) {
+  const b = $(uno ? 'p0Uno' : 'p0Vai'), R = righeP0().filter(x => !uno || x[0] === uno), P = S.p0; if (!R.length) return;
+  const ko = uno ? null : Object.keys(P.v).find(n => contoP0(n).err); if (ko) { toast(`Controlla ${ko}`); return; }
+  if (!uno && !b.dataset.ok) { b.dataset.ok = 1; b.style.background = 'var(--red)'; b.textContent = `⚠️ Tocca ancora: ${R.length} cont${R.length > 1 ? 'i' : 'o'}, debiti bar ${eur(R.reduce((s, x) => s + Math.max(0, x[1].nuovo), 0))}`; return; }
   const items = R.map(([n, k]) => ({ nome: n, prima: k.deb, debito: k.nuovo, visto: (P.visti[n] || {}).id || '' })), k = JSON.stringify(items);
   if (!S.p0Tx || S.p0Tx.k !== k) S.p0Tx = { k, id: uid() };                // stesso id se si riprova dopo un errore di rete
   b.disabled = true;
   try {
     const j = await post({ action: 'punto0', id: S.p0Tx.id, items, pin: gPin(), barista: chiSegna() });
-    S.p0Tx = null; S.fattiP0 = j.punto0; P.v = {}; LS.set('p0', {}); toast(`📌 Punto 0 fatto per ${items.length}`); renderP0();
+    S.p0Tx = null; S.fattiP0 = j.punto0; LS.set('fattiP0', j.punto0); R.forEach(x => delete P.v[x[0]]); LS.set('p0', P.v); toast(`📌 Punto 0 fatto per ${uno || items.length}`);
+    if (uno) { S.saldi[uno] = r2((S.saldi[uno] || 0) - (items[0].debito - items[0].prima)); S.p0Ap = false; if (S.cur === uno) renderPersona(); render(); carica(); } else renderP0();
   } catch (e) { b.disabled = false; toast('⚠️ ' + (/fetch|network|load failed/i.test(e.message) ? 'Serve la rete: non registrato' : e.message)); }
 }
 /* --- assegna la sede a più persone insieme --- */

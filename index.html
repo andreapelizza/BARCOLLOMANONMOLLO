@@ -395,6 +395,7 @@ tr.pers{cursor:pointer}
       <button class="g" onclick="incassa('contanti')">💵 Contanti</button>
       <button style="background:#4a2c8f" onclick="incassa('satispay')">📱 Satispay</button>
     </div>
+    <button class="s2" id="pPrec" style="width:100%;margin-top:10px;display:none" onclick="apriPrec()">➕ Debito precedente</button>
     <div class="ask" id="pAsk">
       <b id="pAskT"></b>
       <div class="row">
@@ -403,6 +404,21 @@ tr.pers{cursor:pointer}
       </div>
     </div>
     <button style="width:100%;margin-top:10px" onclick="chiudiPersona()">Chiudi</button>
+  </div>
+</div>
+
+<!-- Sheet debito precedente -->
+<div class="ov" id="ovD" onclick="if(event.target===this)chiudiPrec()">
+  <div class="sheet">
+    <h2>➕ Debito precedente</h2>
+    <div class="sub" id="dSub"></div>
+    <label>Importo da aggiungere al conto</label>
+    <input id="dImp" type="number" inputmode="decimal" step="0.5" min="0" placeholder="€">
+    <label>Nota (facoltativa)</label>
+    <input id="dNota" maxlength="120" autocomplete="off" placeholder="Es. dal quaderno">
+    <button class="ins dv" style="background:#a35a00" onclick="salvaPrec(1)">➕ Aggiungi al debito</button>
+    <button class="dv" id="dTogli" style="width:100%;margin-top:8px" onclick="salvaPrec(-1)">↩️ Togli (correzione)</button>
+    <button style="width:100%;margin-top:8px" onclick="chiudiPrec()">Annulla</button>
   </div>
 </div>
 
@@ -719,7 +735,7 @@ async function carica() {
   if (!S.sess || !S.cfg.url) return;
   try {
     const j = await api({ action: 'turno', data: S.sess.data, turno: S.sess.turno });
-    S.listino = j.listino; S.personale = j.personale; S.agg = j.agg; S.pag = j.pag; S.saldi = j.saldi || {}; S.cassa = j.cassa || null;
+    S.listino = j.listino; S.personale = j.personale; S.agg = j.agg; S.pag = j.pag; S.saldi = j.saldi || {}; S.cassa = j.cassa || null; S.prec = j.debPrec || null;   // null = Accessi.gs vecchio: il tasto non compare
     S.pinAttivo = !!(j.config && j.config.pinAttivo);
     if (j.config && j.config.SogliaDebito > 0) { S.cfg.soglia = j.config.SogliaDebito; LS.set('cfg', S.cfg); }
     LS.set('listino', S.listino); LS.set('personale', S.personale);
@@ -799,6 +815,27 @@ function incassa(metodo) {
   if (!(v > 0)) { toast('Importo non valido'); return; }
   accoda({ tipo: 'pag', nome: S.cur, importo: Math.round(v * 100) / 100, metodo }, true); flush();
   $('pImp').value = ''; toast(`${metodo === 'satispay' ? '📱 Satispay' : '💵 Contanti'}: versati ${eur(v)}`); renderPersona(); render();
+}
+/* --- Debito nato prima dell'app: va sul conto, non in cassa né nello storico del mese. Serve la rete --- */
+function apriPrec() {
+  const g = S.prec[S.cur] || 0;
+  $('dSub').innerHTML = `${qTag(S.cur)}<b>${esc(S.cur)}</b> · conto adesso: ${saldoHtml(stato().saldi[S.cur])}${g ? `<br>Debito precedente già segnato: ${eur(g)}` : ''}`;
+  $('dImp').value = $('dNota').value = ''; $('dTogli').style.display = g > 0 ? '' : 'none';
+  $('ovD').classList.add('on'); setTimeout(() => $('dImp').focus(), 120);
+}
+function chiudiPrec() { $('ovD').classList.remove('on'); }
+async function salvaPrec(segno) {
+  const v = r2(parseFloat(String($('dImp').value).replace(',', '.'))), nome = S.cur, nota = $('dNota').value.trim();
+  if (!(v > 0)) { toast('Importo non valido'); return; }
+  const k = [nome, segno * v, nota].join('|');
+  if (!S.dTx || S.dTx.k !== k) S.dTx = { k, id: uid() };                   // stesso id se si riprova dopo un errore di rete
+  document.querySelectorAll('.dv').forEach(b => b.disabled = true);
+  try {
+    const j = await post({ action: 'debitoPrec', id: S.dTx.id, nome, importo: segno * v, nota, pin: gPin(), barista: chiSegna() });
+    S.dTx = null; S.prec = j.debPrec; chiudiPrec(); await carica(); renderPersona();
+    toast(`${segno > 0 ? '➕' : '↩️'} ${nome}: ${eur(v)} ${segno > 0 ? 'aggiunti al' : 'tolti dal'} debito`);
+  } catch (e) { toast('⚠️ ' + (/fetch|network|load failed/i.test(e.message) ? 'Serve la rete: non registrato' : /PIN/.test(e.message) ? 'Entra prima in ⚙️ → 🔧 Gestione con il PIN' : e.message)); }
+  finally { document.querySelectorAll('.dv').forEach(b => b.disabled = false); }
 }
 async function nuovaPersona() {
   const n = $('nNome').value.trim(); if (!n) return;
@@ -906,6 +943,7 @@ const nb1 = s => s.replace(/\s(?=€)/g, '\u00a0');
   $('pIns').style.background = r2(bt) > 0 ? '#a35a00' : '';
   $('pPaga').style.display = r2(bt) > 0 ? '' : 'none'; $('pPagaT').textContent = `oppure paga subito ${eur(bt)} con:`;
   $('pSaldo').innerHTML = saldoHtml(sd);
+  $('pPrec').style.display = S.prec && liv() === 2 && S.personale.some(p => p.nome === S.cur) ? '' : 'none';
   $('pImp').placeholder = sd < 0 ? 'Per saldare: ' + eur(-sd) : '€';
 }
 function renderConto() {

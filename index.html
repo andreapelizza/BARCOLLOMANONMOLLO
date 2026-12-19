@@ -829,26 +829,29 @@ function renderQ() {
 }
 /* --- Paga subito: chi prende, paga e va. Consumazione e incasso insieme, sul nome "Al banco", che resta sempre in pari --- */
 const BANCO = 'Al banco';
+/* Offerto: consumazione segnata a carico del bar. Nessun incasso, la cassa non cambia; il saldo negativo di questo nome e' il totale offerto, non un debito */
+const OFFERTO = 'Offerto dal bar';
+const METODI_BAR = { contanti: '💵 Contanti', satispay: '📱 Satispay', offerto: '🎁 Offerto' };
 S.rap = {}; S.rapUlt = null;
 const rapTot = r => r2(Object.entries(r).reduce((s, [v, q]) => s + q * prezzo(v), 0));
 const rapTxt = r => Object.entries(r).map(([v, q]) => emoji(v) + (q > 1 ? '×' + q : '')).join(' ');
 function renderRapida() {
   const c = $('rapida'), t = rapTot(S.rap), u = S.rapUlt; c.style.display = liv() && S.cfg.url && S.listino.length ? '' : 'none';
-  c.innerHTML = `<div class="rtit"><b>⚡ Paga subito</b>${t ? '<button id="rapX">Svuota</button>' : u ? `<span>${u.metodo === 'satispay' ? '📱 ' : ''}${rapTxt(u.voci)} ${eur(u.tot)} <button id="rapAnn">↩️ Annulla</button></span>` : '<span>prende, paga e va</span>'}</div>
+  c.innerHTML = `<div class="rtit"><b>⚡ Paga subito</b>${t ? '<button id="rapX">Svuota</button>' : u ? `<span>${u.metodo === 'contanti' ? '' : METODI_BAR[u.metodo].slice(0, 2) + ' '}${rapTxt(u.voci)} ${eur(u.tot)} <button id="rapAnn">↩️ Annulla</button></span>` : '<span>prende, paga e va</span>'}</div>
     <div class="rap">${S.listino.map(l => `<button data-r="${esc(l.voce)}" aria-label="${esc(l.voce)}" class="${S.rap[l.voce] ? 'on' : ''}"><span>${esc(l.emoji)}</span><small>${eur(l.prezzo)}</small>${S.rap[l.voce] ? `<i>${S.rap[l.voce]}</i>` : ''}</button>`).join('')}</div>` +
-    (t ? `<div class="row" style="margin-top:10px;align-items:stretch"><button class="g" id="rapVai" style="flex:1;font-size:17px">💵 Contanti<br>${eur(t)}</button><button id="rapSat" style="flex:1;font-size:17px;background:#4a2c8f">📱 Satispay<br>${eur(t)}</button></div>` : '');
+    (t ? `<div class="row" style="margin-top:10px;align-items:stretch"><button class="g" id="rapVai" style="flex:1;font-size:17px">💵 Contanti<br>${eur(t)}</button><button id="rapSat" style="flex:1;font-size:17px;background:#4a2c8f">📱 Satispay<br>${eur(t)}</button></div><button id="rapOff" style="width:100%;margin-top:8px">🎁 Offerto dal bar, non paga</button>` : '');
   c.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { vibra(); S.rap[b.dataset.r] = (S.rap[b.dataset.r] || 0) + 1; renderRapida(); });
-  if (t) { $('rapVai').onclick = () => incassaRapida('contanti'); $('rapSat').onclick = () => incassaRapida('satispay'); $('rapX').onclick = () => { S.rap = {}; renderRapida(); }; }
+  if (t) { $('rapVai').onclick = () => incassaRapida('contanti'); $('rapSat').onclick = () => incassaRapida('satispay'); $('rapOff').onclick = () => incassaRapida('offerto'); $('rapX').onclick = () => { S.rap = {}; renderRapida(); }; }
   else if (u) $('rapAnn').onclick = annullaRapida;
 }
 function scriviRapida({ voci, tot, metodo }, segno) {
-  Object.entries(voci).forEach(([voce, q]) => accoda({ tipo: 'mov', nome: BANCO, voce, qta: segno * q }, true));
-  accoda({ tipo: 'pag', nome: BANCO, importo: segno * tot, metodo }, true);
+  Object.entries(voci).forEach(([voce, q]) => accoda({ tipo: 'mov', nome: metodo === 'offerto' ? OFFERTO : BANCO, voce, qta: segno * q }, true));
+  if (metodo !== 'offerto') accoda({ tipo: 'pag', nome: BANCO, importo: segno * tot, metodo }, true);
 }
 async function incassaRapida(metodo) {
   const voci = S.rap, tot = rapTot(voci); if (!(tot > 0)) return;
   S.rap = {}; S.rapUlt = { voci, tot, metodo }; scriviRapida(S.rapUlt, 1); render();
-  await flush(); toast(S.queue.length ? '💾 Salvato sul telefono, invio appena c\'è rete' : `${metodo === 'satispay' ? '📱 Satispay' : '💵 Contanti'}: incassati ${eur(tot)}`);
+  await flush(); toast(S.queue.length ? '💾 Salvato sul telefono, invio appena c\'è rete' : metodo === 'offerto' ? `🎁 Offerto dal bar: ${eur(tot)}` : `${METODI_BAR[metodo]}: incassati ${eur(tot)}`);
 }
 async function annullaRapida() {
   const u = S.rapUlt; if (!u) return;
@@ -866,7 +869,7 @@ function renderBanco() {
   const nomi = new Map();
   S.personale.forEach(p => nomi.set(p.nome, 1));
   Object.keys(agg).forEach(n => nomi.set(n, 1));     // chi ha consumato appare sempre
-  nomi.delete(BANCO);
+  nomi.delete(BANCO); nomi.delete(OFFERTO);
   if (!liv()) { nomi.clear(); if (S.io) nomi.set(S.io.nome, 1); }
   const lista = [...nomi.keys()].filter(n => (!f || n.toLowerCase().includes(f)) && (!fs || sede(n) === fs))
     .sort(perGrado);
@@ -906,7 +909,7 @@ const nb1 = s => s.replace(/\s(?=€)/g, '\u00a0');
 }
 function renderConto() {
   const { agg, saldi } = stato();
-  const nomi = Object.keys(saldi).filter(n => Math.abs(r2(saldi[n])) >= 0.01).sort((a, b) => saldi[a] - saldi[b] || a.localeCompare(b));
+  const nomi = Object.keys(saldi).filter(n => n !== OFFERTO && Math.abs(r2(saldi[n])) >= 0.01).sort((a, b) => saldi[a] - saldi[b] || a.localeCompare(b));
   let D = 0, C = 0, O = 0;
   Object.keys(agg).forEach(n => O += totNome(agg, n));
   const rows = nomi.map(n => {
@@ -931,9 +934,9 @@ function cassaSat(o) {
 }
 function renderCassa() {
   const c = S.cassa; $('cassaCard').style.display = c && liv() ? '' : 'none'; if (!c || !liv()) return;
-  const L = S.cassaTutti ? c.ultimi : c.ultimi.slice(0, 5);
+  const L = S.cassaTutti ? c.ultimi : c.ultimi.slice(0, 5), off = r2(-(stato().saldi[OFFERTO] || 0));
   $('cassaCard').innerHTML = `<h3>💰 Fondo cassa</h3><div class="sub" style="margin:0">In cassa</div><div class="big" ${c.saldo < 0 ? 'style="color:#ff5252"' : ''}>${eur(c.saldo)}</div>
-    <div class="sub" style="margin:6px 0 12px">Fondo ${eur(c.fondo)} · incassi in contanti ${eur(c.versamenti)} · prelievi ${eur(c.prelievi)}${c.conteggi ? ` · differenze di conta ${eur(c.conteggi)}` : ''}${cassaSat(c.satispay)}</div>
+    <div class="sub" style="margin:6px 0 12px">Fondo ${eur(c.fondo)} · incassi in contanti ${eur(c.versamenti)} · prelievi ${eur(c.prelievi)}${c.conteggi ? ` · differenze di conta ${eur(c.conteggi)}` : ''}${cassaSat(c.satispay)}${off > 0 ? `<br><br>🎁 Offerto dal bar: <b>${eur(off)}</b>` : ''}</div>
     <div class="row"><button class="p" style="flex:1" onclick="apriCassa('prelievo')">− Prelievo</button><button class="g" style="flex:1" onclick="apriCassa('fondo')">+ Fondo</button><button onclick="apriCassa('conteggio')">🧮 Conta</button></div>` +
     (L.length ? `<table style="margin-top:12px">${L.map(m => `<tr><td>${(TIPI_CASSA[m.tipo] || {}).ic || ''} ${esc(m.motivo || { fondo: 'Fondo cassa', conteggio: 'Conteggio', prelievo: 'Prelievo' }[m.tipo] || m.tipo)}<br><small style="color:var(--mut)">${esc(m.quando)}${m.chi ? ' · ' + qTag(m.chi) + esc(m.chi) : ''}</small></td><td class="n" style="white-space:nowrap"><span class="${m.importo < 0 ? 'neg' : 'pos'}">${m.importo < 0 ? '−' : '+'}${eur(Math.abs(m.importo))}</span></td></tr>`).join('')}</table>` : '') +
     (c.ultimi.length > 5 ? `<button style="width:100%;margin-top:8px" onclick="S.cassaTutti=!S.cassaTutti;renderCassa()">${S.cassaTutti ? 'Mostra meno' : 'Mostra tutti i movimenti'}</button>` : '');
@@ -962,7 +965,7 @@ async function salvaCassa() {
 }
 function riepilogoTesto() {
   const { saldi } = stato();
-  const deb = Object.keys(saldi).filter(n => r2(saldi[n]) <= -0.01).sort((a, b) => saldi[a] - saldi[b]);
+  const deb = Object.keys(saldi).filter(n => n !== OFFERTO && r2(saldi[n]) <= -0.01).sort((a, b) => saldi[a] - saldi[b]);
   let s = `🍻 BARCOLLO — Turno ${S.sess.turno} · situazione al ${S.sess.data.split('-').reverse().join('/')}\n\n`;
   if (!deb.length) return s + 'Tutti in pari 🎉';
   let D = 0;
@@ -984,13 +987,13 @@ async function caricaReport() {
     if (!nomi.length) { $('rep').innerHTML = '<div class="empty">Nessun dato nel mese</div>'; return; }
     let T = 0, P = 0; const tv = {};
     nomi.forEach(n => { T += report[n].dovuto; P += report[n].pagato; Object.entries(report[n].voci).forEach(([v, q]) => tv[v] = (tv[v] || 0) + q); });
-    const caff = nomi.filter(n => n !== BANCO).map(n => [n, report[n].voci['Caffè'] || 0]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    const caff = nomi.filter(n => n !== BANCO && n !== OFFERTO).map(n => [n, report[n].voci['Caffè'] || 0]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 5);
     const mx = caff.length ? caff[0][1] : 1, med = ['🥇', '🥈', '🥉', '4°', '5°'];
     $('rep').innerHTML =
       `<div class="card"><h3>Mese</h3><div class="row" style="justify-content:space-between"><div><div class="sub" style="margin:0">Consumato</div><div class="big">${eur(T)}</div></div><div><div class="sub" style="margin:0">Versato</div><div class="big" style="color:var(--ok)">${eur(P)}</div></div></div>
-       <div class="sub" style="margin-top:10px">${Object.entries(tv).map(([v, q]) => emoji(v) + ' ' + q).join(' · ')}</div></div>` +
+       ${report[OFFERTO] && r2(report[OFFERTO].dovuto) > 0 ? `<div class="sub" style="margin:8px 0 0">🎁 di cui offerto dal bar: ${eur(report[OFFERTO].dovuto)}</div>` : ''}<div class="sub" style="margin-top:10px">${Object.entries(tv).map(([v, q]) => emoji(v) + ' ' + q).join(' · ')}</div></div>` +
       (caff.length ? `<div class="card"><h3>☕ Classifica caffeina</h3>${caff.map(([n, q], i) => `<div class="pod"><span style="width:28px">${med[i]}</span><span style="flex:1">${qTag(n)}${esc(n)}</span><div class="bar" style="width:${Math.max(8, q / mx * 90)}px"></div><b style="width:30px;text-align:right">${q}</b></div>`).join('')}</div>` : '') +
-      `<div class="card"><h3>Per persona</h3><table><tr><th>Nome</th><th class="n">Consumato</th><th class="n">Versato</th></tr>${nomi.sort(perGrado).map(n => { const r = report[n]; return `<tr><td>${qTag(n)}${esc(n)}</td><td class="n">${eur(r.dovuto)}</td><td class="n">${eur(r.pagato)}</td></tr>`; }).join('')}</table></div>`;
+      `<div class="card"><h3>Per persona</h3><table><tr><th>Nome</th><th class="n">Consumato</th><th class="n">Versato</th></tr>${nomi.sort(perGrado).map(n => { const r = report[n]; return `<tr><td>${qTag(n)}${esc(n)}</td><td class="n">${eur(r.dovuto)}</td><td class="n">${n === OFFERTO ? '🎁 offerto' : eur(r.pagato)}</td></tr>`; }).join('')}</table></div>`;
   } catch (e) { $('rep').innerHTML = `<div class="empty">Errore: ${esc(e.message)}</div>`; }
 }
 

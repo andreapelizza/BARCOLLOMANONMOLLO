@@ -147,7 +147,8 @@ tr.pers{cursor:pointer}
 .premio .pos{width:30px;font-weight:900;color:var(--amb)}
 .premio .es{min-width:38px;height:38px;border-radius:8px;background:var(--card2);display:flex;align-items:center;justify-content:center;font-weight:800}
 .premio .es.on{background:#ffd600;color:#000}
-.gtabs{display:flex;gap:6px;margin-bottom:12px}
+.gtabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}.gtabs button{white-space:nowrap}
+.p0r{background:var(--card);border-radius:12px;padding:10px 12px;margin-bottom:6px;border:1px solid transparent}.p0r.ok{border-color:var(--amb)}.p0r.ko{border-color:#ff5252}.p0r .sub{margin:2px 0 8px}.p0r .pv{font-size:13px;margin-top:6px}.p0r .pv:empty{display:none}.p0r button{flex:none;width:92px}
 .gtabs button{flex:1}.gtabs button.on{background:var(--red)}
 .grow{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:12px;padding:12px;margin-bottom:6px;cursor:pointer}
 .l0 .s1,.l0 .s2,.l1 .s2,.dentro .sBarBox{display:none!important}
@@ -220,7 +221,7 @@ tr.pers{cursor:pointer}
       <div class="row"><input id="gPinIn" type="password" inputmode="numeric" placeholder="PIN"><button class="p" onclick="entraGest()">Entra</button></div>
     </div>
     <div id="gBody" style="display:none">
-      <div class="gtabs"><button data-g="per" class="on">👥 Personale</button><button data-g="lis">☕ Listino</button><button data-g="pin">🔑 Accessi</button></div>
+      <div class="gtabs"><button data-g="per" class="on">👥 Personale</button><button data-g="lis">☕ Listino</button><button data-g="pin">🔑 Accessi</button><button data-g="p0" id="gtP0" style="display:none">📌 Punto 0</button></div>
       <div id="gCont"></div>
     </div>
   </section>
@@ -398,7 +399,7 @@ tr.pers{cursor:pointer}
       <button class="g" onclick="incassa('contanti')">💵 Contanti</button>
       <button style="background:#4a2c8f" onclick="incassa('satispay')">📱 Satispay</button>
     </div>
-    <button class="s2" id="pPrec" style="width:100%;margin-top:10px;display:none" onclick="apriPrec()">➕ Debito precedente</button>
+    <button class="s2" id="pPrec" style="width:100%;margin-top:10px;display:none" onclick="apriP0(S.cur)">📌 Debito attuale (punto 0)</button>
     <div class="ask" id="pAsk">
       <b id="pAskT"></b>
       <div class="row">
@@ -407,21 +408,6 @@ tr.pers{cursor:pointer}
       </div>
     </div>
     <button style="width:100%;margin-top:10px" onclick="chiudiPersona()">Chiudi</button>
-  </div>
-</div>
-
-<!-- Sheet debito precedente -->
-<div class="ov" id="ovD" onclick="if(event.target===this)chiudiPrec()">
-  <div class="sheet">
-    <h2>➕ Debito precedente</h2>
-    <div class="sub" id="dSub"></div>
-    <label>Importo da aggiungere al conto</label>
-    <input id="dImp" type="number" inputmode="decimal" step="0.5" min="0" placeholder="€">
-    <label>Nota (facoltativa)</label>
-    <input id="dNota" maxlength="120" autocomplete="off" placeholder="Es. dal quaderno">
-    <button class="ins dv" style="background:#a35a00" onclick="salvaPrec(1)">➕ Aggiungi al debito</button>
-    <button class="dv" id="dTogli" style="width:100%;margin-top:8px" onclick="salvaPrec(-1)">↩️ Togli (correzione)</button>
-    <button style="width:100%;margin-top:8px" onclick="chiudiPrec()">Annulla</button>
   </div>
 </div>
 
@@ -738,7 +724,7 @@ async function carica() {
   if (!S.sess || !S.cfg.url) return;
   try {
     const j = await api({ action: 'turno', data: S.sess.data, turno: S.sess.turno });
-    S.listino = j.listino; S.personale = j.personale; S.agg = j.agg; S.pag = j.pag; S.saldi = j.saldi || {}; S.cassa = j.cassa || null; S.prec = j.debPrec || null;   // null = Accessi.gs vecchio: il tasto non compare
+    S.listino = j.listino; S.personale = j.personale; S.agg = j.agg; S.pag = j.pag; S.saldi = j.saldi || {}; S.cassa = j.cassa || null; S.fattiP0 = j.punto0 || null; tabP0();   // null = Accessi.gs vecchio: il punto 0 non compare
     S.pinAttivo = !!(j.config && j.config.pinAttivo);
     if (j.config && j.config.SogliaDebito > 0) { S.cfg.soglia = j.config.SogliaDebito; LS.set('cfg', S.cfg); }
     LS.set('listino', S.listino); LS.set('personale', S.personale);
@@ -818,27 +804,6 @@ function incassa(metodo) {
   if (!(v > 0)) { toast('Importo non valido'); return; }
   accoda({ tipo: 'pag', nome: S.cur, importo: Math.round(v * 100) / 100, metodo }, true); flush();
   $('pImp').value = ''; toast(`${metodo === 'satispay' ? '📱 Satispay' : '💵 Contanti'}: versati ${eur(v)}`); renderPersona(); render();
-}
-/* --- Debito nato prima dell'app: va sul conto, non in cassa né nello storico del mese. Serve la rete --- */
-function apriPrec() {
-  const g = S.prec[S.cur] || 0;
-  $('dSub').innerHTML = `${qTag(S.cur)}<b>${esc(S.cur)}</b> · conto adesso: ${saldoHtml(stato().saldi[S.cur])}${g ? `<br>Debito precedente già segnato: ${eur(g)}` : ''}`;
-  $('dImp').value = $('dNota').value = ''; $('dTogli').style.display = g > 0 ? '' : 'none';
-  $('ovD').classList.add('on'); setTimeout(() => $('dImp').focus(), 120);
-}
-function chiudiPrec() { $('ovD').classList.remove('on'); }
-async function salvaPrec(segno) {
-  const v = r2(parseFloat(String($('dImp').value).replace(',', '.'))), nome = S.cur, nota = $('dNota').value.trim();
-  if (!(v > 0)) { toast('Importo non valido'); return; }
-  const k = [nome, segno * v, nota].join('|');
-  if (!S.dTx || S.dTx.k !== k) S.dTx = { k, id: uid() };                   // stesso id se si riprova dopo un errore di rete
-  document.querySelectorAll('.dv').forEach(b => b.disabled = true);
-  try {
-    const j = await post({ action: 'debitoPrec', id: S.dTx.id, nome, importo: segno * v, nota, pin: gPin(), barista: chiSegna() });
-    S.dTx = null; S.prec = j.debPrec; chiudiPrec(); await carica(); renderPersona();
-    toast(`${segno > 0 ? '➕' : '↩️'} ${nome}: ${eur(v)} ${segno > 0 ? 'aggiunti al' : 'tolti dal'} debito`);
-  } catch (e) { toast('⚠️ ' + (/fetch|network|load failed/i.test(e.message) ? 'Serve la rete: non registrato' : /PIN/.test(e.message) ? 'Entra prima in ⚙️ → 🔧 Gestione con il PIN' : e.message)); }
-  finally { document.querySelectorAll('.dv').forEach(b => b.disabled = false); }
 }
 async function nuovaPersona() {
   const n = $('nNome').value.trim(); if (!n) return;
@@ -946,7 +911,7 @@ const nb1 = s => s.replace(/\s(?=€)/g, '\u00a0');
   $('pIns').style.background = r2(bt) > 0 ? '#a35a00' : '';
   $('pPaga').style.display = r2(bt) > 0 ? '' : 'none'; $('pPagaT').textContent = `oppure paga subito ${eur(bt)} con:`;
   $('pSaldo').innerHTML = saldoHtml(sd);
-  $('pPrec').style.display = S.prec && liv() === 2 && S.personale.some(p => p.nome === S.cur) ? '' : 'none';
+  $('pPrec').style.display = S.fattiP0 && liv() === 2 && S.personale.some(p => p.nome === S.cur) ? '' : 'none';
   $('pImp').placeholder = sd < 0 ? 'Per saldare: ' + eur(-sd) : '€';
 }
 function renderConto() {
@@ -1692,6 +1657,7 @@ document.querySelectorAll('.gtabs button').forEach(b => b.onclick = () => {
 });
 function renderGest() {
   const G = S.g; if (!G) return;
+  if (S.gTab === 'p0') return renderP0();
   if (S.gTab === 'per') {
     const L = G.personale;
     $('gCont').innerHTML = `<button class="p" style="width:100%;margin-bottom:10px" onclick="apriGP()">＋ Nuova persona</button>` + sedeBox(G) +
@@ -1716,6 +1682,77 @@ function renderGest() {
       const k = r.querySelector('button'); k.onclick = () => { if (!k.dataset.ok) { k.dataset.ok = 1; k.textContent = 'Codice nuovo?'; return; } creaCodici([r.dataset.a]); };
     });
   }
+}
+/* --- Punto 0: si scrive quanto deve oggi ciascuno e il conto del bar va a quella cifra. Cassa e storico non cambiano ---
+ * La lotteria non si conta due volte: quella da pagare resta nelle lotterie, quella già passata sul conto del bar resta nel conto */
+S.p0 = { v: LS.get('p0', {}), conLot: LS.get('p0lot', false), saldi: {}, B: {} };
+function tabP0() { $('gtP0').style.display = S.fattiP0 ? '' : 'none'; }
+function apriP0(nome) {
+  chiudi(); S.gTab = 'p0'; S.p0Vai = nome;
+  document.querySelectorAll('.gtabs button').forEach(x => x.classList.toggle('on', x.dataset.g === 'p0')); vai('gest');
+}
+/* lotteria ancora da pagare: borsellino in rosso più i numeri segnati ❌ */
+function lotDeve(n) {
+  const b = S.p0.B[n]; let t = b ? Math.max(0, -b.saldo) : 0;
+  S.lot.forEach(l => Object.values(l.numeri || {}).forEach(x => { if (x.inc === 'no' && x.nome === n) t += l.prezzo || 0; }));
+  return r2(t);
+}
+/* conti di una riga: deb = debito al bar adesso, lot = lotteria a parte, sulBar = lotteria già dentro il conto del bar e non ancora pagata */
+function contoP0(n) {
+  const deb = r2(-(S.p0.saldi[n] || 0)), lot = lotDeve(n), sulBar = r2(Math.min(((S.bor || {}).sulBar || {})[n] || 0, Math.max(0, deb))), o = { deb, lot, sulBar: Math.max(0, sulBar) };
+  const x = S.p0.v[n], t = x ? String(x.t).trim() : ''; if (!t) return o;
+  const v = r2(parseFloat(t.replace(',', '.'))); if (!(v >= 0 && v <= 2000)) return Object.assign(o, { err: 'Importo non valido' });
+  const w = x.cred ? -v : v;
+  if (S.p0.conLot && !x.cred && v < lot) return Object.assign(o, { err: `Solo di lotteria deve già ${eur(lot)}` });
+  return Object.assign(o, { nuovo: r2(S.p0.conLot ? w - lot : w + o.sulBar) });
+}
+const debTxt = d => d > 0 ? `deve ${eur(d)}` : d < 0 ? `credito ${eur(-d)}` : 'in pari';
+async function renderP0() {
+  const c = $('gCont'), P = S.p0; c.innerHTML = '<div class="empty">Carico…</div>';
+  await Promise.all([carica(), caricaLotterie()]);
+  if (S.gTab !== 'p0' || !S.g) return;
+  if (!S.fattiP0 || !S.bor) { c.innerHTML = '<div class="empty">Serve la rete per fare il punto 0</div>'; return; }
+  P.saldi = stato().saldi; P.B = borsellini(); P.visti = Object.assign({}, S.fattiP0);
+  const L = S.g.personale.filter(p => p.attivo || r2(P.saldi[p.nome] || 0)), fatti = L.filter(p => P.visti[p.nome]).length;
+  Object.keys(P.v).forEach(n => { if (!L.some(p => p.nome === n)) delete P.v[n]; });
+  c.innerHTML = `<div class="card"><h3>📌 Punto 0</h3><div class="sub">Scrivi quanto deve <b>oggi</b> ogni persona: il conto del bar va a quella cifra. Chi lasci vuoto non cambia, chi è in pari scrivi 0. La cassa e lo storico non si toccano.</div>
+    <label>Gli importi che scrivi</label>
+    <select id="p0Lot"><option value="">sono solo del bar, senza lotteria</option><option value="1" ${P.conLot ? 'selected' : ''}>comprendono la lotteria, da togliere</option></select>
+    <div class="sub" style="margin:10px 0 0">Fatti ${fatti} su ${L.length}</div></div>
+    <input id="p0Cerca" placeholder="🔍 Cerca nome…" style="margin-bottom:8px">` +
+    gruppi(L).map(([t, M]) => ghHtml(t, M.length) + M.map(p => {
+      const n = p.nome, k = contoP0(n), x = P.v[n] || {}, f = P.visti[n];
+      return `<div class="p0r" data-p="${esc(n)}"><b>${qTag(n)}${esc(n)}</b>${f ? ` <small class="pos">✓ ${esc(f.quando)}</small>` : ''}
+        <div class="sub">Bar adesso: ${debTxt(k.deb)}${k.sulBar ? ` (${eur(k.sulBar)} di lotteria)` : ''}${k.lot ? ` · 🎟️ lotteria da pagare: ${eur(k.lot)}` : ''}</div>
+        <div class="row"><input type="text" inputmode="decimal" maxlength="8" placeholder="€ oggi" value="${esc(x.t || '')}"><button>${x.cred ? 'credito' : 'deve'}</button></div><div class="pv"></div></div>`;
+    }).join('')).join('') +
+    `<div style="position:sticky;bottom:calc(66px + env(safe-area-inset-bottom));z-index:4;padding-top:6px"><button class="ins" id="p0Vai" style="margin:0" onclick="salvaP0()"></button></div>`;
+  $('p0Lot').onchange = e => { P.conLot = !!e.target.value; LS.set('p0lot', P.conLot); c.querySelectorAll('.p0r').forEach(aggP0); };
+  $('p0Cerca').oninput = e => { const q = e.target.value.trim().toLowerCase(); c.querySelectorAll('.p0r').forEach(d => d.style.display = d.dataset.p.toLowerCase().includes(q) ? '' : 'none'); c.querySelectorAll('.gh').forEach(h => h.style.display = q ? 'none' : ''); };
+  c.querySelectorAll('.p0r').forEach(d => {
+    const n = d.dataset.p, i = d.querySelector('input'), b = d.querySelector('button'), set = () => { P.v[n] = { t: i.value, cred: b.textContent === 'credito' }; if (!i.value.trim()) delete P.v[n]; LS.set('p0', P.v); aggP0(d); };
+    i.oninput = set; b.onclick = () => { b.textContent = b.textContent === 'deve' ? 'credito' : 'deve'; set(); }; aggP0(d);
+  });
+  if (S.p0Vai) { const d = [...c.querySelectorAll('.p0r')].find(x => x.dataset.p === S.p0Vai); S.p0Vai = null; if (d) { d.scrollIntoView({ block: 'center' }); d.querySelector('input').focus({ preventScroll: true }); } }
+}
+function aggP0(d) {
+  const k = contoP0(d.dataset.p), ok = k.nuovo != null, pv = d.querySelector('.pv');
+  d.classList.toggle('ok', ok); d.classList.toggle('ko', !!k.err);
+  pv.innerHTML = k.err ? `<span class="neg">${k.err}</span>` : ok ? `➜ Conto bar: <b>${debTxt(k.nuovo)}</b>${k.lot ? ` + lotteria ${eur(k.lot)} = in tutto ${debTxt(r2(k.nuovo + k.lot)).replace('deve ', '')}` : ''}` : '';
+  const R = righeP0(), b = $('p0Vai'); b.dataset.ok = ''; b.style.background = ''; b.disabled = !R.length; b.textContent = R.length ? `✅ Salva il punto 0 di ${R.length} person${R.length > 1 ? 'e' : 'a'}` : 'Scrivi almeno un importo';
+}
+const righeP0 = () => Object.keys(S.p0.v).map(n => [n, contoP0(n)]).filter(x => x[1].nuovo != null);
+async function salvaP0() {
+  const b = $('p0Vai'), R = righeP0(), P = S.p0; if (!R.length) return;
+  const ko = Object.keys(P.v).find(n => contoP0(n).err); if (ko) { toast(`Controlla ${ko}`); return; }
+  if (!b.dataset.ok) { b.dataset.ok = 1; b.style.background = 'var(--red)'; b.textContent = `⚠️ Tocca ancora: ${R.length} cont${R.length > 1 ? 'i' : 'o'}, debiti bar ${eur(R.reduce((s, x) => s + Math.max(0, x[1].nuovo), 0))}`; return; }
+  const items = R.map(([n, k]) => ({ nome: n, prima: k.deb, debito: k.nuovo, visto: (P.visti[n] || {}).id || '' })), k = JSON.stringify(items);
+  if (!S.p0Tx || S.p0Tx.k !== k) S.p0Tx = { k, id: uid() };                // stesso id se si riprova dopo un errore di rete
+  b.disabled = true;
+  try {
+    const j = await post({ action: 'punto0', id: S.p0Tx.id, items, pin: gPin(), barista: chiSegna() });
+    S.p0Tx = null; S.fattiP0 = j.punto0; P.v = {}; LS.set('p0', {}); toast(`📌 Punto 0 fatto per ${items.length}`); renderP0();
+  } catch (e) { b.disabled = false; toast('⚠️ ' + (/fetch|network|load failed/i.test(e.message) ? 'Serve la rete: non registrato' : e.message)); }
 }
 /* --- assegna la sede a più persone insieme --- */
 function sedeBox(G) {

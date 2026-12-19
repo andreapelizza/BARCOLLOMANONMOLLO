@@ -38,7 +38,7 @@ button.p{background:var(--red)}button.g{background:var(--ok)}
 .pc .n{font-weight:700;font-size:15px;line-height:1.2}
 .pc .c{font-size:13px;color:#ccc;margin-top:6px;line-height:1.5}
 .pc .t{position:absolute;top:10px;right:10px;font-size:12px;color:var(--amb);font-weight:700}
-.pc.has{border-color:var(--red2)}
+.pc.has{border-color:var(--red2)}.pc.has .n{padding-right:48px}
 .pc.add{display:flex;align-items:center;justify-content:center;color:var(--mut);border-style:dashed;font-size:15px}
 nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#181818;border-top:1px solid #2c2c2c;padding-bottom:env(safe-area-inset-bottom);z-index:6}
 nav button{flex:1;background:none;border-radius:0;padding:10px 0 12px;font-size:12px;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:2px}
@@ -177,8 +177,8 @@ tr.pers{cursor:pointer}
   <section class="view on" id="v-banco">
     <div class="row">
       <input class="s1" id="cerca" placeholder="🔍 Cerca nome…" oninput="renderBanco()">
-      <select class="s1" id="fSede" onchange="renderBanco()" style="display:none;flex:0 0 42%"></select>
     </div>
+    <div class="row s1" style="margin-top:8px"><select id="fSede" onchange="renderBanco()" style="display:none;flex:1;min-width:0"></select><select id="ordBanco" aria-label="Ordine dei nomi" style="flex:1;min-width:0" onchange="cambiaOrd('banco',this)"></select></div>
     <div class="card" id="rapida" style="display:none;margin-top:10px"></div>
     <div class="grid" id="grid"></div>
   </section>
@@ -194,6 +194,7 @@ tr.pers{cursor:pointer}
       </div>
     </div>
     <div class="card s1" id="cassaCard" style="display:none"></div>
+    <select id="ordConti" class="s1" aria-label="Ordine dei nomi" style="margin-bottom:8px" onchange="cambiaOrd('conti',this)"></select>
     <div class="card" id="contoTab"></div>
     <div class="row s1">
       <button class="p" style="flex:1" onclick="condividi()">📤 Condividi lista debiti</button>
@@ -664,8 +665,25 @@ const SEDI = {
 };
 const TUTTE_SEDI = Object.values(SEDI).flat();
 const sede = n => (S.personale.find(p => p.nome === n) || {}).sede || '';
+/* --- Ordine dei nomi: un selettore per ogni elenco, la scelta resta su questo telefono --- */
+const ORD = { sede: '🏠 Per sede e turno', az: '🔤 Alfabetico', grado: '🎖️ Per grado', debito: '💸 Debito più alto', credito: '💰 Credito più alto', oggi: '☕ Più presi oggi', numeri: '🎟️ Chi ha più numeri', speso: '☕ Chi ha consumato di più' };
+const ORD_DI = { banco: ['sede', 'az', 'grado', 'debito', 'oggi'], conti: ['debito', 'credito', 'az', 'grado'], gest: ['sede', 'az', 'grado', 'debito'], lot: ['grado', 'az', 'numeri'], rep: ['grado', 'az', 'speso'] };
+S.ord = Object.fromEntries(Object.entries(ORD_DI).map(([k, v]) => { const x = LS.get('ord_' + k, ''); return [k, v.includes(x) ? x : v[0]]; }));
+const opzOrd = k => ORD_DI[k].map(o => `<option value="${o}" ${S.ord[k] === o ? 'selected' : ''}>${ORD[o]}</option>`).join('');
+function cambiaOrd(k, el) {
+  S.ord[k] = el.value; LS.set('ord_' + k, el.value); el.blur();
+  ({ banco: renderBanco, conti: renderConto, gest: () => S.gTab === 'p0' ? renderP0(true) : renderGest(), lot: renderLot, rep: () => caricaReport(true) })[k]();
+}
+/* L = persone {nome, qualifica}; val = quanti numeri o quanto speso, dove serve */
+function ordina(L, k, val) {
+  const o = S.ord[k], az = (a, b) => a.nome.localeCompare(b.nome, 'it'), g = p => { const i = QUALIFICHE.indexOf(p.qualifica); return i < 0 ? 99 : i; }, st = /debito|credito|oggi/.test(o) ? stato() : null, sd = p => r2(st.saldi[p.nome] || 0);
+  const c = { az, grado: (a, b) => g(a) - g(b) || az(a, b), debito: (a, b) => sd(a) - sd(b) || az(a, b), credito: (a, b) => sd(b) - sd(a) || az(a, b), oggi: (a, b) => totNome(st.agg, b.nome) - totNome(st.agg, a.nome) || az(a, b) }[o] || ((a, b) => val(b.nome) - val(a.nome) || az(a, b));
+  return L.slice().sort(c);
+}
+const ordNomi = (N, k, val) => ordina(N.map(n => ({ nome: n, qualifica: qual(n) })), k, val).map(p => p.nome);
 /* Raggruppa per sede; la Centrale si divide in operativi del turno B, operativi degli altri turni e giornalieri. Dentro il gruppo: prima il turno B, poi gli altri turni, per qualifica */
-function gruppi(L) {
+function gruppi(L, dove) {
+  if (dove && S.ord[dove] !== 'sede') return [['', ordina(L, dove)]];
   const G = new Map(), CENTR = SEDI['Sede centrale'][0], ord = p => { if (pens(p)) return 950; const i = TUTTE_SEDI.indexOf(p.sede); return (!p.sede ? 900 : i < 0 ? 800 : i * 2) + (p.sede === CENTR && giorn(p) ? 1 : 0); };
   const tOrd = p => giorn(p) || pens(p) || !p.turno || p.turno === TURNO ? '' : p.turno, rk = p => { const i = QUALIFICHE.indexOf(p.qualifica); return i < 0 ? 99 : i; };
   L.slice().sort((a, b) => ord(a) - ord(b) || (a.sede || '').localeCompare(b.sede || '') || tOrd(a).localeCompare(tOrd(b)) || rk(a) - rk(b) || a.nome.localeCompare(b.nome)).forEach(p => {
@@ -675,7 +693,7 @@ function gruppi(L) {
   return [...G.entries()];
 }
 const giorn = p => p.servizio === 'Giornaliero' && !pens(p), pens = p => p.qualifica === 'PENS';   // né giornalieri né pensionati hanno un turno
-const ghHtml = (t, n) => `<div class="gh">${esc(t)} <small>(${n})</small></div>`;
+const ghHtml = (t, n) => !t ? '' : `<div class="gh">${esc(t)} <small>(${n})</small></div>`;
 const tTag = p => !p || pens(p) ? '' : giorn(p) ? (p.sede === SEDI['Sede centrale'][0] ? '' : '<span class="tt">giornaliero</span>') : p.turno && p.turno !== TURNO ? `<span class="tt">turno ${esc(p.turno)}</span>` : '';
 function opzSedi(sel, vuoto) {
   const extra = sel && !TUTTE_SEDI.includes(sel) ? `<option selected>${esc(sel)}</option>` : '';       // sede scritta a mano sul foglio
@@ -885,7 +903,7 @@ function renderBanco() {
     const c = Object.entries(v).filter(([, q]) => q > 0).map(([k, q]) => emoji(k) + '×' + q).join('  ');
     return `<div class="pc ${t > 0 ? 'has' : ''} ${oltre(saldi[n]) ? 'alert' : ''}" data-n="${esc(n)}"><div class="n">${qTag(n)}${esc(n)}${tTag(S.personale.find(p => p.nome === n))}</div>${t > 0 ? `<div class="t">${eur(t)}</div>` : ''}<div class="c">${c || '<span style="color:#666">—</span>'}</div><div class="s">${saldoHtml(saldi[n])}</div></div>`;
   };
-  const gr = gruppi(lista.map(n => S.personale.find(p => p.nome === n) || { nome: n })), titoli = liv() && inUso.length;      // finché nessuno ha la sede, niente titoli
+  const gr = gruppi(lista.map(n => S.personale.find(p => p.nome === n) || { nome: n }), 'banco'), titoli = liv() && inUso.length;      // finché nessuno ha la sede, niente titoli
   $('grid').innerHTML = gr.map(([t, L]) => (titoli ? ghHtml(t, L.length) : '') + L.map(p => card(p.nome)).join('')).join('') + '<div class="pc add s1" onclick="$(\'nNome\').value=$(\'cerca\').value;$(\'ovN\').classList.add(\'on\');$(\'nNome\').focus()">＋ Aggiungi</div>';
   $('grid').querySelectorAll('.pc[data-n]').forEach(e => e.onclick = () => apriPersona(e.dataset.n));
 }
@@ -916,10 +934,11 @@ const nb1 = s => s.replace(/\s(?=€)/g, '\u00a0');
 }
 function renderConto() {
   const { agg, saldi } = stato();
-  const nomi = Object.keys(saldi).filter(n => n !== OFFERTO && Math.abs(r2(saldi[n])) >= 0.01).sort((a, b) => saldi[a] - saldi[b] || a.localeCompare(b));
+  const nomi = Object.keys(saldi).filter(n => n !== OFFERTO && Math.abs(r2(saldi[n])) >= 0.01);
+  const ordinati = ordNomi(nomi, 'conti');
   let D = 0, C = 0, O = 0;
   Object.keys(agg).forEach(n => O += totNome(agg, n));
-  const rows = nomi.map(n => {
+  const rows = ordinati.map(n => {
     const s = r2(saldi[n]); if (s < 0) D -= s; else C += s;
     return `<tr data-n="${esc(n)}" class="${oltre(s) ? 'alert' : ''}"><td>${qTag(n)}${esc(n)}</td><td class="n">${saldoHtml(s)}</td></tr>`;
   }).join('');
@@ -985,11 +1004,11 @@ async function condividi() {
   try { if (navigator.share) { await navigator.share({ text: t }); return; } } catch (e) { return; }
   try { await navigator.clipboard.writeText(t); toast('Copiato negli appunti'); } catch (e) { toast('Copia non riuscita'); }
 }
-async function caricaReport() {
+async function caricaReport(veloce) {
   if (!$('mese').value) $('mese').value = oggi().slice(0, 7);
-  $('rep').innerHTML = '<div class="empty">Carico…</div>';
+  if (!veloce) $('rep').innerHTML = '<div class="empty">Carico…</div>';
   try {
-    const { report } = await api({ action: 'report', mese: $('mese').value });
+    const { report } = veloce && S.rep ? S.rep : S.rep = await api({ action: 'report', mese: $('mese').value });
     const nomi = Object.keys(report);
     if (!nomi.length) { $('rep').innerHTML = '<div class="empty">Nessun dato nel mese</div>'; return; }
     let T = 0, P = 0; const tv = {};
@@ -1000,7 +1019,7 @@ async function caricaReport() {
       `<div class="card"><h3>Mese</h3><div class="row" style="justify-content:space-between"><div><div class="sub" style="margin:0">Consumato</div><div class="big">${eur(T)}</div></div><div><div class="sub" style="margin:0">Versato</div><div class="big" style="color:var(--ok)">${eur(P)}</div></div></div>
        ${report[OFFERTO] && r2(report[OFFERTO].dovuto) > 0 ? `<div class="sub" style="margin:8px 0 0">🎁 di cui offerto dal bar: ${eur(report[OFFERTO].dovuto)}</div>` : ''}<div class="sub" style="margin-top:10px">${Object.entries(tv).map(([v, q]) => emoji(v) + ' ' + q).join(' · ')}</div></div>` +
       (caff.length ? `<div class="card"><h3>☕ Classifica caffeina</h3>${caff.map(([n, q], i) => `<div class="pod"><span style="width:28px">${med[i]}</span><span style="flex:1">${qTag(n)}${esc(n)}</span><div class="bar" style="width:${Math.max(8, q / mx * 90)}px"></div><b style="width:30px;text-align:right">${q}</b></div>`).join('')}</div>` : '') +
-      `<div class="card"><h3>Per persona</h3><table><tr><th>Nome</th><th class="n">Consumato</th><th class="n">Versato</th></tr>${nomi.sort(perGrado).map(n => { const r = report[n]; return `<tr><td>${qTag(n)}${esc(n)}</td><td class="n">${eur(r.dovuto)}</td><td class="n">${n === OFFERTO ? '🎁 offerto' : eur(r.pagato)}</td></tr>`; }).join('')}</table></div>`;
+      `<div class="card"><h3>Per persona</h3><select style="margin-bottom:8px" aria-label="Ordine dei nomi" onchange="cambiaOrd('rep',this)">${opzOrd('rep')}</select><table><tr><th>Nome</th><th class="n">Consumato</th><th class="n">Versato</th></tr>${ordNomi(nomi, 'rep', n => report[n].dovuto).map(n => { const r = report[n]; return `<tr><td>${qTag(n)}${esc(n)}</td><td class="n">${eur(r.dovuto)}</td><td class="n">${n === OFFERTO ? '🎁 offerto' : eur(r.pagato)}</td></tr>`; }).join('')}</table></div>`;
   } catch (e) { $('rep').innerHTML = `<div class="empty">Errore: ${esc(e.message)}</div>`; }
 }
 
@@ -1182,7 +1201,7 @@ function renderLot() {
   const l = lotCur();
   $('lotList').style.display = l ? 'none' : 'block';
   $('lotDett').style.display = l ? 'block' : 'none';
-  if (l) { if (document.activeElement && document.activeElement.id === 'lotTema') return; renderLotDett(l); renderFs(); return; }   // sta scegliendo il tema
+  if (l) { if (document.activeElement && ['lotTema', 'ordLot'].includes(document.activeElement.id)) return; renderLotDett(l); renderFs(); return; }   // sta scegliendo il tema
   if (document.activeElement && document.activeElement.id === 'bNuovo') return;   // sta scrivendo un nome
   $('lotList').innerHTML = `<button class="p s1" style="width:100%;margin-bottom:12px" onclick="apriLot()">＋ Nuova lotteria</button>` +
     (S.lot.length ? S.lot.map(x => {
@@ -1239,7 +1258,7 @@ function renderLotDett(l) {
       </div>
     </div>
     <div class="C card"><h3>Per persona <small style="text-transform:none;letter-spacing:0">· tocca per selezionare i suoi numeri</small></h3>
-      ${Object.keys(perNome).length ? `<table><tr><th>Nome</th><th>Numeri</th></tr>${Object.keys(perNome).sort(perGrado).map(nm =>
+      ${Object.keys(perNome).length ? `<select id="ordLot" style="margin-bottom:8px" aria-label="Ordine dei nomi" onchange="cambiaOrd('lot',this)">${opzOrd('lot')}</select><table><tr><th>Nome</th><th>Numeri</th></tr>${ordNomi(Object.keys(perNome), 'lot', n => perNome[n].length).map(nm =>
         `<tr class="pers" data-nm="${esc(nm)}"><td>${qTag(nm)}${esc(nm)}</td><td>${perMetodo(perNome[nm], p)}</td></tr>`).join('')}</table>` : '<div class="empty">Nessun numero venduto</div>'}
     </div>
     </div>`;
@@ -1740,7 +1759,7 @@ function renderGest() {
   if (S.gTab === 'per') {
     const L = G.personale;
     $('gCont').innerHTML = `<button class="p" style="width:100%;margin-bottom:10px" onclick="apriGP()">＋ Nuova persona</button>` + sedeBox(G) +
-      gruppi(L).map(([t, M]) => ghHtml(t, M.length) + M.map(p => `<div class="grow ${p.attivo ? '' : 'off'} ${S.gs && S.gs.has(p.nome) ? 'ck' : ''}" data-i="${G.personale.indexOf(p)}">${S.gs ? `<b style="width:22px">${S.gs.has(p.nome) ? '☑' : '☐'}</b>` : ''}${p.qualifica ? `<span class="q" style="font-size:11px;font-weight:800;background:#333;color:#ffb300;border-radius:4px;padding:2px 5px">${esc(p.qualifica)}</span>` : '<span style="width:30px"></span>'}<span class="nm">${esc(p.nome)}<br><small style="font-weight:400${p.sede ? '' : ';color:var(--amb)'}">${p.sede ? esc(p.sede) : 'sede da assegnare'}</small></span>${tTag(p)}<small>${p.attivo ? '' : 'non attivo'}</small><span>›</span></div>`).join('')).join('') +
+      `<select style="margin-bottom:8px" aria-label="Ordine dei nomi" onchange="cambiaOrd('gest',this)">${opzOrd('gest')}</select>` + gruppi(L, 'gest').map(([t, M]) => ghHtml(t, M.length) + M.map(p => `<div class="grow ${p.attivo ? '' : 'off'} ${S.gs && S.gs.has(p.nome) ? 'ck' : ''}" data-i="${G.personale.indexOf(p)}">${S.gs ? `<b style="width:22px">${S.gs.has(p.nome) ? '☑' : '☐'}</b>` : ''}${p.qualifica ? `<span class="q" style="font-size:11px;font-weight:800;background:#333;color:#ffb300;border-radius:4px;padding:2px 5px">${esc(p.qualifica)}</span>` : '<span style="width:30px"></span>'}<span class="nm">${esc(p.nome)}<br><small style="font-weight:400${p.sede ? '' : ';color:var(--amb)'}">${p.sede ? esc(p.sede) : 'sede da assegnare'}</small></span>${tTag(p)}<small>${p.attivo ? '' : 'non attivo'}</small><span>›</span></div>`).join('')).join('') +
       `<div class="sub" style="margin-top:8px">${L.filter(p => p.attivo).length} attivi su ${L.length}. Chi non è attivo sparisce dal banco ma il suo storico resta.</div>`;
     $('gCont').querySelectorAll('.grow').forEach(r => r.onclick = () => {
       const p = G.personale[+r.dataset.i]; if (!S.gs) return apriGP(p);
@@ -1786,9 +1805,9 @@ function contoP0(n) {
   return Object.assign(o, { nuovo: r2(S.p0.conLot ? w - lot : w + o.sulBar) });
 }
 const debTxt = d => d > 0 ? `deve ${eur(d)}` : d < 0 ? `credito ${eur(-d)}` : 'in pari';
-async function renderP0() {
-  const c = $('gCont'), P = S.p0; c.innerHTML = '<div class="empty">Carico…</div>';
-  await Promise.all([carica(), caricaLotterie()]);
+async function renderP0(veloce) {
+  const c = $('gCont'), P = S.p0;
+  if (!veloce) { c.innerHTML = '<div class="empty">Carico…</div>'; await Promise.all([carica(), caricaLotterie()]); }
   if (S.gTab !== 'p0' || !S.g) return;
   if (!S.fattiP0 || !S.bor) { c.innerHTML = '<div class="empty">Serve la rete per fare il punto 0</div>'; return; }
   P.saldi = stato().saldi; P.B = borsellini(); P.visti = Object.assign({}, S.fattiP0);
@@ -1798,8 +1817,8 @@ async function renderP0() {
     <label>Gli importi che scrivi</label>
     <select id="p0Lot"><option value="">sono solo del bar, senza lotteria</option><option value="1" ${P.conLot ? 'selected' : ''}>comprendono la lotteria, da togliere</option></select>
     <div class="sub" style="margin:10px 0 0">Fatti ${fatti} su ${L.length}</div></div>
-    <input id="p0Cerca" placeholder="🔍 Cerca nome…" style="margin-bottom:8px">` +
-    gruppi(L).map(([t, M]) => ghHtml(t, M.length) + M.map(p => {
+    <input id="p0Cerca" placeholder="🔍 Cerca nome…" style="margin-bottom:8px"><select style="margin-bottom:8px" aria-label="Ordine dei nomi" onchange="cambiaOrd('gest',this)">${opzOrd('gest')}</select>` +
+    gruppi(L, 'gest').map(([t, M]) => ghHtml(t, M.length) + M.map(p => {
       const n = p.nome, k = contoP0(n), x = P.v[n] || {}, f = P.visti[n];
       return `<div class="p0r" data-p="${esc(n)}"><b>${qTag(n)}${esc(n)}</b>${f ? ` <small class="pos">✓ ${esc(f.quando)}</small>` : ''}
         <div class="sub">Bar adesso: ${debTxt(k.deb)}${k.sulBar ? ` (${eur(k.sulBar)} di lotteria)` : ''}${k.lot ? ` · 🎟️ lotteria da pagare: ${eur(k.lot)}` : ''}</div>
@@ -1962,6 +1981,7 @@ async function salvaPin() {
 if (!S.cfg.url || S.cfg.url === 'demo' || S.cfg.url === URL_VECCHIO) { S.cfg.url = URL_DEFAULT; LS.set('cfg', S.cfg); }
 try { localStorage.removeItem('barcollo_demo_db'); } catch (e) {}
 $('nSede').innerHTML = opzSedi('', 'Da assegnare');
+$('ordBanco').innerHTML = opzOrd('banco'); $('ordConti').innerHTML = opzOrd('conti');
 applicaRuolo(); renderIo(); renderApp(); if (S.login && !S.token) mostraLogin(); blocca(true);
 $('lgPin').addEventListener('keydown', e => { if (e.key === 'Enter' && !S.primo) entraIo(); });
 render(); renderQ();

@@ -393,7 +393,10 @@ tr.pers{cursor:pointer}
     <div id="pVoci"></div>
     <button class="ins" id="pIns" onclick="inserisci()" disabled>Seleziona le consumazioni</button>
     <div id="pPaga" style="display:none;margin-top:10px"><div class="sub" style="margin:0 0 6px" id="pPagaT"></div>
-      <div class="row"><button class="g" id="pPagaC" style="flex:1" onclick="inserisci('contanti')">💵 Contanti</button><button id="pPagaS" style="flex:1;background:#4a2c8f" onclick="inserisci('satispay')">📱 Satispay</button></div></div>
+      <div class="row"><button class="g" id="pPagaC" style="flex:1" onclick="inserisci('contanti')">💵 Contanti</button><button id="pPagaS" style="flex:1;background:#4a2c8f" onclick="inserisci('satispay')">📱 Satispay</button></div>
+      <button class="s1" id="pOffri" style="width:100%;margin-top:8px;border:1px solid var(--amb)" onclick="apriOffri()"></button>
+      <div id="pOffriBox" style="display:none;margin-top:8px"><div class="sub" style="margin:0 0 6px">Chi lo paga?</div>
+        <div class="row" style="align-items:stretch"><button style="flex:1;background:#6d4c00" onclick="offri('bar')">🎁 Offre il bar</button><button style="flex:1;background:#6d4c00" id="pOffroIo" onclick="offri('io')"></button></div></div></div>
     <div class="tot"><span>Oggi</span><span id="pTot">0 €</span></div>
     <div class="tot" style="border:0;padding-top:0"><span>Saldo conto</span><span id="pSaldo">0 €</span></div>
     <label>Versamento (salda il debito o lascia credito)</label>
@@ -834,7 +837,7 @@ async function carica() {
   if (!S.sess || !S.cfg.url) return;
   try {
     const j = await api({ action: 'turno', data: S.sess.data, turno: S.sess.turno });
-    S.listino = j.listino; S.personale = j.personale; S.agg = j.agg; S.pag = j.pag; S.saldi = j.saldi || {}; S.cassa = j.cassa || null; S.fattiP0 = j.punto0 || null; LS.set('fattiP0', S.fattiP0); tabP0();   // null = Accessi.gs vecchio: il punto 0 non compare
+    S.listino = j.listino; S.personale = j.personale; S.agg = j.agg; S.pag = j.pag; S.saldi = j.saldi || {}; S.cassa = j.cassa || null; S.offerti = j.offerti || []; S.fattiP0 = j.punto0 || null; LS.set('fattiP0', S.fattiP0); tabP0();   // null = Accessi.gs vecchio: il punto 0 non compare
     S.pinAttivo = !!(j.config && j.config.pinAttivo); ordDalFoglio(j.config && j.config.Ordine);
     if (j.config && j.config.SogliaDebito > 0) { S.cfg.soglia = j.config.SogliaDebito; LS.set('cfg', S.cfg); }
     LS.set('listino', S.listino); LS.set('personale', S.personale);
@@ -900,6 +903,22 @@ async function inserisci(paga) {
   if (!oltre(prima) && oltre(dopo)) return;
   toast(S.queue.length ? '💾 Salvato sul telefono, invio appena c\'è rete' : pago > 0 ? `${paga === 'satispay' ? '📱' : '💵'} ${nome}: ${eur(pago)} pagati` : `✅ Inserito per ${nome}`);
 }
+/* --- Offrire a qualcuno: la persona aperta riceve, paga il bar oppure chi sta usando l'app. Chi riceve resta scritto accanto al movimento --- */
+function apriOffri() {
+  const b = $('pOffriBox'), io = chiSono(); b.style.display = b.style.display === 'none' ? '' : 'none';
+  $('pOffroIo').innerHTML = `🙋 Offro io<br><small style="font-weight:400">${io ? 'sul conto di ' + esc(io) : 'sul mio conto'}</small>`; $('pOffroIo').style.display = io === S.cur ? 'none' : '';
+  if (b.style.display !== 'none') b.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+async function offri(chi) {
+  const voci = Object.entries(S.bozza).filter(([, q]) => q), a = S.cur, io = chiSono(); if (!voci.length || !a) return;
+  if (voci.some(([, q]) => q < 0)) { toast('Per offrire usa solo il +'); return; }
+  if (chi === 'io' && !io) { toast('Prima scrivi il tuo nome in ⚙️ Impost. → Nome barista'); return; }
+  const tot = r2(bozzaTot()), nome = chi === 'bar' ? OFFERTO : io;
+  voci.forEach(([voce, qta]) => accoda({ tipo: 'mov', nome, voce, qta, a }, true));
+  if (chi === 'bar') S.rapUlt = { voci: Object.fromEntries(voci), tot, metodo: 'offerto', a };   // così al Banco c'è "Annulla"
+  S.bozza = {}; chiudi(); render(); await flush();
+  toast(S.queue.length ? '💾 Salvato sul telefono, invio appena c\'è rete' : `🎁 Offerto a ${a}: ${eur(tot)} ${chi === 'bar' ? 'a carico del bar' : 'sul tuo conto'}`);
+}
 function chiudiPersona() {
   const n = Object.keys(S.bozza).length;
   if (S.p0Ap && S.p0.v[S.cur]) { toast('Punto 0 non salvato: premi Salva oppure Annulla'); $('pP0').scrollIntoView({ block: 'center' }); return; }
@@ -961,8 +980,8 @@ function renderRapida() {
   if (t) { $('rapVai').onclick = () => incassaRapida('contanti'); $('rapSat').onclick = () => incassaRapida('satispay'); $('rapOff').onclick = () => incassaRapida('offerto'); $('rapX').onclick = () => { S.rap = {}; renderRapida(); }; }
   else if (u) $('rapAnn').onclick = annullaRapida;
 }
-function scriviRapida({ voci, tot, metodo }, segno) {
-  Object.entries(voci).forEach(([voce, q]) => accoda({ tipo: 'mov', nome: metodo === 'offerto' ? OFFERTO : BANCO, voce, qta: segno * q }, true));
+function scriviRapida({ voci, tot, metodo, a }, segno) {
+  Object.entries(voci).forEach(([voce, q]) => accoda({ tipo: 'mov', nome: metodo === 'offerto' ? OFFERTO : BANCO, voce, qta: segno * q, ...(a ? { a } : {}) }, true));
   if (metodo !== 'offerto') accoda({ tipo: 'pag', nome: BANCO, importo: segno * tot, metodo }, true);
 }
 async function incassaRapida(metodo) {
@@ -1001,7 +1020,7 @@ function renderBanco() {
   $('grid').querySelectorAll('.pc[data-n]').forEach(e => e.onclick = () => apriPersona(e.dataset.n));
 }
 function apriPersona(n) {
-  S.p0Ap = false; S.cur = n; S.bozza = {}; $('pImp').value = ''; $('pAsk').classList.remove('on'); renderPersona(); $('ovP').classList.add('on');
+  $('pOffriBox').style.display = 'none'; S.p0Ap = false; S.cur = n; S.bozza = {}; $('pImp').value = ''; $('pAsk').classList.remove('on'); renderPersona(); $('ovP').classList.add('on');
 }
 function renderPersona() {
   if (!S.cur) return;
@@ -1021,6 +1040,7 @@ const nb1 = s => s.replace(/\s(?=€)/g, '\u00a0');
   $('pIns').textContent = !nb ? 'Seleziona le consumazioni' : nb1(r2(bt) > 0 ? `📒 Sul conto ${eur(bt)}` : `✅ Inserisci ${nb} consumazion${nb > 1 ? 'i' : 'e'} (${bt >= 0 ? '+' : '−'}${eur(Math.abs(bt))})`);
   $('pIns').style.background = r2(bt) > 0 ? '#a35a00' : '';
   $('pPaga').style.display = r2(bt) > 0 ? '' : 'none'; $('pPagaT').textContent = `oppure paga subito ${eur(bt)} con:`;
+  $('pOffri').textContent = `🎁 Offri a ${S.cur}`; if (!(r2(bt) > 0)) $('pOffriBox').style.display = 'none';
   $('pSaldo').innerHTML = saldoHtml(sd);
   schedaP0();
   $('pImp').placeholder = sd < 0 ? 'Per saldare: ' + eur(-sd) : '€';
@@ -1057,8 +1077,12 @@ function renderCassa() {
   $('cassaCard').innerHTML = `<h3>💰 Fondo cassa</h3><div class="sub" style="margin:0">In cassa</div><div class="big" ${c.saldo < 0 ? 'style="color:#ff5252"' : ''}>${eur(c.saldo)}</div>
     <div class="sub" style="margin:6px 0 12px">Fondo ${eur(c.fondo)} · incassi in contanti ${eur(c.versamenti)} · prelievi ${eur(c.prelievi)}${c.conteggi ? ` · differenze di conta ${eur(c.conteggi)}` : ''}${cassaSat(c.satispay)}${off > 0 ? `<br><br>🎁 Offerto dal bar: <b>${eur(off)}</b>` : ''}</div>
     <div class="row"><button class="p" style="flex:1" onclick="apriCassa('prelievo')">− Prelievo</button><button class="g" style="flex:1" onclick="apriCassa('fondo')">+ Fondo</button><button onclick="apriCassa('conteggio')">🧮 Conta</button></div>` +
-    (L.length ? `<table style="margin-top:12px">${L.map(m => `<tr><td>${(TIPI_CASSA[m.tipo] || {}).ic || ''} ${esc(m.motivo || { fondo: 'Fondo cassa', conteggio: 'Conteggio', prelievo: 'Prelievo' }[m.tipo] || m.tipo)}<br><small style="color:var(--mut)">${esc(m.quando)}${m.chi ? ' · ' + qTag(m.chi) + esc(m.chi) : ''}</small></td><td class="n" style="white-space:nowrap"><span class="${m.importo < 0 ? 'neg' : 'pos'}">${m.importo < 0 ? '−' : '+'}${eur(Math.abs(m.importo))}</span></td></tr>`).join('')}</table>` : '') +
+    offertiHtml() + (L.length ? `<table style="margin-top:12px">${L.map(m => `<tr><td>${(TIPI_CASSA[m.tipo] || {}).ic || ''} ${esc(m.motivo || { fondo: 'Fondo cassa', conteggio: 'Conteggio', prelievo: 'Prelievo' }[m.tipo] || m.tipo)}<br><small style="color:var(--mut)">${esc(m.quando)}${m.chi ? ' · ' + qTag(m.chi) + esc(m.chi) : ''}</small></td><td class="n" style="white-space:nowrap"><span class="${m.importo < 0 ? 'neg' : 'pos'}">${m.importo < 0 ? '−' : '+'}${eur(Math.abs(m.importo))}</span></td></tr>`).join('')}</table>` : '') +
     (c.ultimi.length > 5 ? `<button style="width:100%;margin-top:8px" onclick="S.cassaTutti=!S.cassaTutti;renderCassa()">${S.cassaTutti ? 'Mostra meno' : 'Mostra tutti i movimenti'}</button>` : '');
+}
+function offertiHtml() {
+  const L = (S.offerti || []).slice(0, 8);
+  return L.length ? `<div class="sub" style="margin:12px 0 0"><b>🎁 Ultimi offerti</b>${L.map(o => `<br>${esc(o.quando)} · ${emoji(o.voce)}${Math.abs(o.qta) > 1 ? '×' + Math.abs(o.qta) : ''} a <b>${esc(o.a)}</b> · ${o.da === OFFERTO ? 'paga il bar' : 'paga ' + esc(o.da)}${o.qta < 0 ? ' · annullato' : ''}`).join('')}</div>` : '';
 }
 function apriCassa(tipo) {
   const T = TIPI_CASSA[tipo]; S.cTipo = tipo;
